@@ -1749,6 +1749,203 @@ input[type='range'] {
   margin-top: 14px;
 }
 
+/* ==================== QUICK SETTINGS ICON BAR & 4-TAB SETTINGS SHEET ==================== */
+.quick-settings-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.qs-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(10, 14, 24, 0.72);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+  min-width: 0;
+}
+.qs-btn:hover {
+  border-color: var(--border-strong);
+  background: rgba(99, 102, 241, 0.14);
+  transform: translateY(-1px);
+}
+.qs-btn.active {
+  border-color: var(--primary);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(6, 182, 212, 0.1));
+}
+.qs-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(99, 102, 241, 0.16);
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+.qs-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.qs-text small {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+.qs-text strong {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(10, 14, 24, 0.78);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.stab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.stab-btn:hover {
+  color: var(--text);
+}
+.stab-btn.active {
+  background: linear-gradient(135deg, var(--primary), #4f46e5);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+}
+.stab-pane {
+  display: none;
+  animation: formSlideIn 0.18s ease-out;
+}
+.stab-pane.active {
+  display: block;
+}
+
+.sheet-done-btn {
+  display: none;
+}
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 6, 12, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 44;
+  animation: backdropFadeIn 0.2s ease-out;
+}
+
+/* Mobile Bottom Sheet & Scrollable Modals (Fixes Google Login Cutoff + Bottom Settings Scroll) */
+@media (max-width: 920px) {
+  .settings-drawer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    padding: 0 10px 10px;
+    transform: translateY(110%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+  .settings-drawer.open {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .settings-drawer .settings-card {
+    max-height: 82dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 20px;
+    border-color: rgba(129, 140, 248, 0.45);
+    background: linear-gradient(165deg, rgba(20, 27, 45, 0.98), rgba(10, 14, 24, 0.99));
+  }
+  .sheet-done-btn {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 640px) {
+  .quick-settings-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .qs-btn {
+    padding: 8px 9px;
+  }
+
+  /* Prevent ANY modal (Google Login, Sign Up, Profile) from clipping on phones */
+  .modal-backdrop {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 12px 10px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .modal-card {
+    margin: auto 0;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 18px 16px;
+  }
+
+  /* Compact top Free Version banner on phones */
+  .launch-banner {
+    padding: 12px 13px;
+    margin-bottom: 14px;
+    gap: 10px;
+  }
+  .launch-title {
+    font-size: 0.95rem;
+  }
+  .launch-desc {
+    display: none;
+  }
+  .cd-box {
+    min-width: 48px;
+    padding: 5px 6px;
+  }
+  .cd-num {
+    font-size: 1rem;
+  }
+  .brand-pill {
+    display: none;
+  }
+}
+
 /* Footer */
 .footer {
   margin-top: 30px;

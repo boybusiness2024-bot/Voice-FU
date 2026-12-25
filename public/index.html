@@ -144,12 +144,44 @@
             <div class="card-header">
               <h2>စာသား ရိုက်ထည့်ပါ <span class="en-hint">Input Text</span></h2>
               <div class="chip-group">
-                <button class="chip" type="button" data-sample="my">မြန်မာ နမူနာ</button>
-                <button class="chip" type="button" data-sample="en">English Sample</button>
+                <button class="chip" type="button" data-sample="my">မြန်မာ</button>
+                <button class="chip" type="button" data-sample="en">EN</button>
                 <button class="chip" type="button" data-sample="jp">日本語</button>
-                <button id="saveScriptBtn" class="chip chip-cloud" type="button" title="Firebase Cloud Store ထဲ သိမ်းရန်">☁ သိမ်းမယ်</button>
-                <button id="clearTtsBtn" class="chip chip-muted" type="button">ရှင်းမယ်</button>
+                <button id="saveScriptBtn" class="chip chip-cloud" type="button" title="သိမ်းဆည်းရန်">★ သိမ်း</button>
+                <button id="clearTtsBtn" class="chip chip-muted" type="button">ရှင်း</button>
               </div>
+            </div>
+
+            <!-- Quick Top Settings Icon Bar (1-tap access without scrolling!) -->
+            <div class="quick-settings-bar" id="quickSettingsBar" aria-label="အမြန် ဆက်တင်များ">
+              <button type="button" class="qs-btn active" data-stab="voice">
+                <span class="qs-ico" aria-hidden="true">🎙</span>
+                <span class="qs-text">
+                  <small>အသံ</small>
+                  <strong id="qsVoiceVal">ရွေးချယ်ရန်</strong>
+                </span>
+              </button>
+              <button type="button" class="qs-btn" data-stab="emotion">
+                <span class="qs-ico" aria-hidden="true">🎭</span>
+                <span class="qs-text">
+                  <small>ခံစားချက်</small>
+                  <strong id="qsEmotionVal">ပုံမှန်</strong>
+                </span>
+              </button>
+              <button type="button" class="qs-btn" data-stab="language">
+                <span class="qs-ico" aria-hidden="true">🌐</span>
+                <span class="qs-text">
+                  <small>ဘာသာ</small>
+                  <strong id="qsLangVal">Auto</strong>
+                </span>
+              </button>
+              <button type="button" class="qs-btn" data-stab="effects">
+                <span class="qs-ico" aria-hidden="true">✨</span>
+                <span class="qs-text">
+                  <small>အမြန် / Effect</small>
+                  <strong id="qsEffectVal">1.00x</strong>
+                </span>
+              </button>
             </div>
 
             <textarea
@@ -240,195 +272,215 @@
           </div>
         </div>
 
-        <!-- Right: Voice, Gender, Age, Emotion & Language Settings -->
-        <aside class="col-side">
-          <div class="card">
+        <!-- Right (Desktop) / Slide-up Sheet (Mobile): Tabbed Voice Settings -->
+        <div id="settingsSheetBackdrop" class="sheet-backdrop hidden"></div>
+        <aside id="ttsSettingsDrawer" class="col-side settings-drawer">
+          <div class="card settings-card">
             <div class="card-header">
-              <h2>အသံ နှင့် ခံစားချက် ဆက်တင်</h2>
-              <button id="refreshVoicesBtn" class="icon-btn" type="button" title="အသံစာရင်း ပြန်ခေါ်ရန်">↻</button>
-            </div>
-
-            <!-- Gender Filter -->
-            <div class="field">
-              <label>လိင်အမျိုးအစား (Gender)</label>
-              <div class="pill-group" id="genderFilterGroup">
-                <button type="button" class="filter-pill active" data-gender="all">အားလုံး</button>
-                <button type="button" class="filter-pill" data-gender="male">ယောက်ျားလေး</button>
-                <button type="button" class="filter-pill" data-gender="female">မိန်းကလေး</button>
+              <h2>⚙ ဆက်တင်များ</h2>
+              <div class="chip-group">
+                <button id="refreshVoicesBtn" class="icon-btn" type="button" title="အသံစာရင်း ပြန်ခေါ်ရန်">↻</button>
+                <button id="closeSettingsSheetBtn" class="btn btn-primary btn-xs sheet-done-btn" type="button">✓ ပြီးပါပြီ</button>
               </div>
             </div>
 
-            <!-- Age / Character Filter -->
-            <div class="field">
-              <label>အသက်အရွယ် (Age / Character)</label>
-              <div class="pill-group" id="ageFilterGroup">
-                <button type="button" class="filter-pill active" data-age="all">အားလုံး</button>
-                <button type="button" class="filter-pill" data-age="child">ကလေးလေး</button>
-                <button type="button" class="filter-pill" data-age="young">လူငယ်</button>
-                <button type="button" class="filter-pill" data-age="adult">လူလတ်ပိုင်း</button>
-                <button type="button" class="filter-pill" data-age="elderly">အဘိုးကြီး / အဘွားကြီး</button>
-              </div>
+            <!-- 4 Clean Icon Tabs -->
+            <div class="stab-bar" id="settingsTabBar" role="tablist">
+              <button type="button" class="stab-btn active" data-stab="voice">🎙 <span>အသံ</span></button>
+              <button type="button" class="stab-btn" data-stab="emotion">🎭 <span>ခံစားချက်</span></button>
+              <button type="button" class="stab-btn" data-stab="language">🌐 <span>ဘာသာ</span></button>
+              <button type="button" class="stab-btn" data-stab="effects">✨ <span>Effect</span></button>
             </div>
 
-            <!-- Voice Dropdown -->
-            <div class="field">
-              <label for="voiceSelect">အသံ ရွေးချယ်ပါ (Voice)</label>
-              <div class="voice-row">
-                <select id="voiceSelect" class="select">
-                  <option value="">အသံများ ခေါ်ယူနေသည်...</option>
-                </select>
-                <button id="previewVoiceBtn" class="btn btn-secondary btn-sm" type="button" title="နမူနာ အသံနားထောင်ရန်" disabled>
-                  ▶
-                </button>
-              </div>
-              <div id="voiceMeta" class="voice-meta"></div>
-              <audio id="voicePreviewAudio" class="hidden"></audio>
-            </div>
-
-            <!-- Emotion Selector -->
-            <div class="field">
-              <label for="emotionSelect">ခံစားချက် / အသံနေအသံထား (Emotion)</label>
-              <select id="emotionSelect" class="select">
-                <option value="neutral">ပုံမှန် (Natural)</option>
-                <option value="happy">ပျော်ရွှင်သော (Happy / Cheerful)</option>
-                <option value="sad">ဝမ်းနည်းသော (Sad / Soft)</option>
-                <option value="angry">ဒေါသထွက်သော (Angry / Intense)</option>
-                <option value="excited">စိတ်လှုပ်ရှားတက်ကြွသော (Excited)</option>
-                <option value="calm">အေးဆေးတည်ငြိမ်သော (Calm / Soothing)</option>
-                <option value="whisper">တိုးတိုးလေးပြောသော (Whisper)</option>
-                <option value="storytelling">ပုံပြင်ပြောဟန် (Storytelling)</option>
-                <option value="news">သတင်းကြေညာဟန် (News Anchor)</option>
-              </select>
-            </div>
-
-            <!-- Language Selector (TTS) -->
-            <div class="field">
-              <label for="ttsLanguageSelect">ဘာသာစကား (Language)</label>
-              <select id="ttsLanguageSelect" class="select">
-                <option value="">အလိုအလျောက် (Auto-detect)</option>
-                <option value="mya">မြန်မာ (Burmese)</option>
-                <option value="eng">English</option>
-                <option value="tha">ထိုင်း (Thai)</option>
-                <option value="jpn">ဂျပန် (Japanese)</option>
-                <option value="kor">ကိုရီးယား (Korean)</option>
-                <option value="zho">တရုတ် (Chinese)</option>
-                <option value="hin">ဟိန္ဒီ (Hindi)</option>
-                <option value="vie">ဗီယက်နမ် (Vietnamese)</option>
-                <option value="ind">အင်ဒိုနီးရှား (Indonesian)</option>
-                <option value="msa">မလေး (Malay)</option>
-                <option value="fra">ပြင်သစ် (French)</option>
-                <option value="deu">ဂျာမန် (German)</option>
-                <option value="spa">စပိန် (Spanish)</option>
-                <option value="ara">အာရပ် (Arabic)</option>
-                <option value="rus">ရုရှား (Russian)</option>
-              </select>
-            </div>
-
-            <!-- Jarlab Flash Mode -->
-            <div class="field">
-              <label for="ttsModeSelect">Jarlab Flash အသံမုဒ် (Mode)</label>
-              <select id="ttsModeSelect" class="select"></select>
-            </div>
-
-            <!-- Speed & Audio Effects (Works for BOTH Jarlab Voice 1.0 & 1.1) -->
-            <hr class="divider" />
-
-            <div class="effects-section">
-              <div class="effects-header">
-                <h3>အနှေး / အမြန် နှင့် အသံ Effect များ</h3>
-                <button id="resetEffectsBtn" class="btn btn-ghost btn-xs" type="button">မူလပြန်ထားမယ်</button>
-              </div>
-
-              <!-- Speed Control -->
-              <div class="slider-field">
-                <div class="slider-label">
-                  <label for="speedSlider">အနှေး / အမြန် (Speed)</label>
-                  <span id="speedValue" class="slider-val">1.00x</span>
-                </div>
-                <input id="speedSlider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
-                <div class="pill-group speed-presets" id="speedPresetGroup">
-                  <button type="button" class="filter-pill" data-speed="0.75">0.75x နှေး</button>
-                  <button type="button" class="filter-pill active" data-speed="1.0">1.0x ပုံမှန်</button>
-                  <button type="button" class="filter-pill" data-speed="1.25">1.25x မြန်</button>
-                  <button type="button" class="filter-pill" data-speed="1.5">1.5x အမြန်</button>
-                </div>
-              </div>
-
-              <!-- Audio Effect Presets -->
+            <!-- TAB 1: VOICE -->
+            <div class="stab-pane active" data-spane="voice">
+              <!-- Gender Filter -->
               <div class="field">
-                <label for="effectPresetSelect">အသံ Effect ရွေးချယ်ပါ (Voice Effects)</label>
-                <select id="effectPresetSelect" class="select">
-                  <option value="none">မူရင်းအသံ (Original)</option>
-                  <option value="studio">Studio ကြည်လင် (Studio Clear)</option>
-                  <option value="echo">ပဲ့တင်သံ (Echo)</option>
-                  <option value="reverb">ခန်းမကျယ်သံ (Hall Reverb)</option>
-                  <option value="radio">ရေဒီယို / ဖုန်းသံ (Vintage Radio)</option>
-                  <option value="deep">အသံနက် / ဩဇာသံ (Deep Bass)</option>
-                  <option value="robot">စက်ရုပ်သံ (Robot Sci-Fi)</option>
-                  <option value="chipmunk">ကာတွန်း / အသံချွန် (Chipmunk)</option>
-                </select>
+                <label>လိင်အမျိုးအစား (Gender)</label>
+                <div class="pill-group" id="genderFilterGroup">
+                  <button type="button" class="filter-pill active" data-gender="all">အားလုံး</button>
+                  <button type="button" class="filter-pill" data-gender="male">ယောက်ျားလေး</button>
+                  <button type="button" class="filter-pill" data-gender="female">မိန်းကလေး</button>
+                </div>
               </div>
 
-              <!-- Fine-Tune Effect Sliders -->
-              <div class="slider-field">
-                <div class="slider-label">
-                  <label for="bassSlider">ဘေ့စ်အသံ (Bass)</label>
-                  <span id="bassValue" class="slider-val">0 dB</span>
+              <!-- Age / Character Filter -->
+              <div class="field">
+                <label>အသက်အရွယ် (Age / Character)</label>
+                <div class="pill-group" id="ageFilterGroup">
+                  <button type="button" class="filter-pill active" data-age="all">အားလုံး</button>
+                  <button type="button" class="filter-pill" data-age="child">ကလေးလေး</button>
+                  <button type="button" class="filter-pill" data-age="young">လူငယ်</button>
+                  <button type="button" class="filter-pill" data-age="adult">လူလတ်ပိုင်း</button>
+                  <button type="button" class="filter-pill" data-age="elderly">အဘိုးကြီး / အဘွားကြီး</button>
                 </div>
-                <input id="bassSlider" type="range" min="-10" max="12" step="1" value="0" />
               </div>
 
-              <div class="slider-field">
-                <div class="slider-label">
-                  <label for="trebleSlider">အသံကြည်လင်မှု (Treble)</label>
-                  <span id="trebleValue" class="slider-val">0 dB</span>
+              <!-- Voice Dropdown -->
+              <div class="field">
+                <label for="voiceSelect">အသံ ရွေးချယ်ပါ (Voice)</label>
+                <div class="voice-row">
+                  <select id="voiceSelect" class="select">
+                    <option value="">အသံများ ခေါ်ယူနေသည်...</option>
+                  </select>
+                  <button id="previewVoiceBtn" class="btn btn-secondary btn-sm" type="button" title="နမူနာ အသံနားထောင်ရန်" disabled>
+                    ▶
+                  </button>
                 </div>
-                <input id="trebleSlider" type="range" min="-10" max="12" step="1" value="0" />
+                <div id="voiceMeta" class="voice-meta"></div>
+                <audio id="voicePreviewAudio" class="hidden"></audio>
               </div>
 
-              <div class="slider-field">
-                <div class="slider-label">
-                  <label for="echoSlider">ပဲ့တင်သံ (Echo)</label>
-                  <span id="echoValue" class="slider-val">0%</span>
-                </div>
-                <input id="echoSlider" type="range" min="0" max="80" step="5" value="0" />
-              </div>
-
-              <div class="slider-field">
-                <div class="slider-label">
-                  <label for="reverbSlider">ခန်းမသံ (Reverb)</label>
-                  <span id="reverbValue" class="slider-val">0%</span>
-                </div>
-                <input id="reverbSlider" type="range" min="0" max="80" step="5" value="0" />
+              <!-- Jarlab Flash Mode -->
+              <div class="field">
+                <label for="ttsModeSelect">Jarlab Flash အသံမုဒ် (Mode)</label>
+                <select id="ttsModeSelect" class="select"></select>
               </div>
             </div>
 
-            <!-- Extra Voice Fine-tune sliders for Jarlab Voice 1.0 -->
-            <div id="fineTuneSliders">
-              <hr class="divider" />
-
-              <div class="slider-field">
-                <div class="slider-label">
-                  <label for="stabilitySlider">တည်ငြိမ်မှု (Stability)</label>
-                  <span id="stabilityValue" class="slider-val">0.55</span>
-                </div>
-                <input id="stabilitySlider" type="range" min="0" max="1" step="0.05" value="0.55" />
+            <!-- TAB 2: EMOTION -->
+            <div class="stab-pane" data-spane="emotion">
+              <div class="field">
+                <label for="emotionSelect">ခံစားချက် / အသံနေအသံထား (Emotion)</label>
+                <select id="emotionSelect" class="select">
+                  <option value="neutral">ပုံမှန် (Natural)</option>
+                  <option value="happy">ပျော်ရွှင်သော (Happy / Cheerful)</option>
+                  <option value="sad">ဝမ်းနည်းသော (Sad / Soft)</option>
+                  <option value="angry">ဒေါသထွက်သော (Angry / Intense)</option>
+                  <option value="excited">စိတ်လှုပ်ရှားတက်ကြွသော (Excited)</option>
+                  <option value="calm">အေးဆေးတည်ငြိမ်သော (Calm / Soothing)</option>
+                  <option value="whisper">တိုးတိုးလေးပြောသော (Whisper)</option>
+                  <option value="storytelling">ပုံပြင်ပြောဟန် (Storytelling)</option>
+                  <option value="news">သတင်းကြေညာဟန် (News Anchor)</option>
+                </select>
               </div>
 
-              <div class="slider-field">
-                <div class="slider-label">
-                  <label for="similaritySlider">အသံတူညီမှု (Similarity)</label>
-                  <span id="similarityValue" class="slider-val">0.75</span>
-                </div>
-                <input id="similaritySlider" type="range" min="0" max="1" step="0.05" value="0.75" />
-              </div>
+              <!-- Extra Voice Fine-tune sliders for Jarlab Voice 1.0 -->
+              <div id="fineTuneSliders">
+                <hr class="divider" />
 
-              <div class="slider-field">
-                <div class="slider-label">
-                  <label for="styleSlider">ခံစားချက် ပြင်းအား (Expressiveness)</label>
-                  <span id="styleValue" class="slider-val">0.00</span>
+                <div class="slider-field">
+                  <div class="slider-label">
+                    <label for="stabilitySlider">တည်ငြိမ်မှု (Stability)</label>
+                    <span id="stabilityValue" class="slider-val">0.55</span>
+                  </div>
+                  <input id="stabilitySlider" type="range" min="0" max="1" step="0.05" value="0.55" />
                 </div>
-                <input id="styleSlider" type="range" min="0" max="1" step="0.05" value="0" />
+
+                <div class="slider-field">
+                  <div class="slider-label">
+                    <label for="similaritySlider">အသံတူညီမှု (Similarity)</label>
+                    <span id="similarityValue" class="slider-val">0.75</span>
+                  </div>
+                  <input id="similaritySlider" type="range" min="0" max="1" step="0.05" value="0.75" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-label">
+                    <label for="styleSlider">ခံစားချက် ပြင်းအား (Expressiveness)</label>
+                    <span id="styleValue" class="slider-val">0.00</span>
+                  </div>
+                  <input id="styleSlider" type="range" min="0" max="1" step="0.05" value="0" />
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: LANGUAGE -->
+            <div class="stab-pane" data-spane="language">
+              <div class="field">
+                <label for="ttsLanguageSelect">ဘာသာစကား (Language)</label>
+                <select id="ttsLanguageSelect" class="select">
+                  <option value="">အလိုအလျောက် (Auto-detect)</option>
+                  <option value="mya">မြန်မာ (Burmese)</option>
+                  <option value="eng">English</option>
+                  <option value="tha">ထိုင်း (Thai)</option>
+                  <option value="jpn">ဂျပန် (Japanese)</option>
+                  <option value="kor">ကိုရီးယား (Korean)</option>
+                  <option value="zho">တရုတ် (Chinese)</option>
+                  <option value="hin">ဟိန္ဒီ (Hindi)</option>
+                  <option value="vie">ဗီယက်နမ် (Vietnamese)</option>
+                  <option value="ind">အင်ဒိုနီးရှား (Indonesian)</option>
+                  <option value="msa">မလေး (Malay)</option>
+                  <option value="fra">ပြင်သစ် (French)</option>
+                  <option value="deu">ဂျာမန် (German)</option>
+                  <option value="spa">စပိန် (Spanish)</option>
+                  <option value="ara">အာရပ် (Arabic)</option>
+                  <option value="rus">ရုရှား (Russian)</option>
+                </select>
+              </div>
+              <p class="muted">မြန်မာလိုရေးပြီး English / ဂျပန် / ထိုင်း စသည် ရွေးပါက အလိုအလျောက် ဘာသာပြန်၍ အသံထွက်ပေးပါမည်။</p>
+            </div>
+
+            <!-- TAB 4: SPEED & AUDIO EFFECTS -->
+            <div class="stab-pane" data-spane="effects">
+              <div class="effects-section">
+                <div class="effects-header">
+                  <h3>အနှေး / အမြန် နှင့် Effect များ</h3>
+                  <button id="resetEffectsBtn" class="btn btn-ghost btn-xs" type="button">မူလပြန်ထား</button>
+                </div>
+
+                <!-- Speed Control -->
+                <div class="slider-field">
+                  <div class="slider-label">
+                    <label for="speedSlider">အနှေး / အမြန် (Speed)</label>
+                    <span id="speedValue" class="slider-val">1.00x</span>
+                  </div>
+                  <input id="speedSlider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+                  <div class="pill-group speed-presets" id="speedPresetGroup">
+                    <button type="button" class="filter-pill" data-speed="0.75">0.75x နှေး</button>
+                    <button type="button" class="filter-pill active" data-speed="1.0">1.0x ပုံမှန်</button>
+                    <button type="button" class="filter-pill" data-speed="1.25">1.25x မြန်</button>
+                    <button type="button" class="filter-pill" data-speed="1.5">1.5x အမြန်</button>
+                  </div>
+                </div>
+
+                <!-- Audio Effect Presets -->
+                <div class="field">
+                  <label for="effectPresetSelect">အသံ Effect (Voice Effects)</label>
+                  <select id="effectPresetSelect" class="select">
+                    <option value="none">မူရင်းအသံ (Original)</option>
+                    <option value="studio">Studio ကြည်လင် (Studio Clear)</option>
+                    <option value="echo">ပဲ့တင်သံ (Echo)</option>
+                    <option value="reverb">ခန်းမကျယ်သံ (Hall Reverb)</option>
+                    <option value="radio">ရေဒီယို / ဖုန်းသံ (Vintage Radio)</option>
+                    <option value="deep">အသံနက် / ဩဇာသံ (Deep Bass)</option>
+                    <option value="robot">စက်ရုပ်သံ (Robot Sci-Fi)</option>
+                    <option value="chipmunk">ကာတွန်း / အသံချွန် (Chipmunk)</option>
+                  </select>
+                </div>
+
+                <!-- Fine-Tune Effect Sliders -->
+                <div class="slider-field">
+                  <div class="slider-label">
+                    <label for="bassSlider">ဘေ့စ်အသံ (Bass)</label>
+                    <span id="bassValue" class="slider-val">0 dB</span>
+                  </div>
+                  <input id="bassSlider" type="range" min="-10" max="12" step="1" value="0" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-label">
+                    <label for="trebleSlider">အသံကြည်လင်မှု (Treble)</label>
+                    <span id="trebleValue" class="slider-val">0 dB</span>
+                  </div>
+                  <input id="trebleSlider" type="range" min="-10" max="12" step="1" value="0" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-label">
+                    <label for="echoSlider">ပဲ့တင်သံ (Echo)</label>
+                    <span id="echoValue" class="slider-val">0%</span>
+                  </div>
+                  <input id="echoSlider" type="range" min="0" max="80" step="5" value="0" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-label">
+                    <label for="reverbSlider">ခန်းမသံ (Reverb)</label>
+                    <span id="reverbValue" class="slider-val">0%</span>
+                  </div>
+                  <input id="reverbSlider" type="range" min="0" max="80" step="5" value="0" />
+                </div>
               </div>
             </div>
           </div>

@@ -254,6 +254,7 @@
     }
 
     updateVoiceMeta();
+    updateQuickSettingsSummary();
   }
 
   function updateVoiceMeta() {
@@ -309,9 +310,13 @@
     $('styleValue').textContent = preset.style.toFixed(2);
     $('speedSlider').value = String(preset.speed);
     $('speedValue').textContent = `${preset.speed.toFixed(2)}x`;
+    updateQuickSettingsSummary();
   });
 
-  $('voiceSelect').addEventListener('change', updateVoiceMeta);
+  $('voiceSelect').addEventListener('change', () => {
+    updateVoiceMeta();
+    updateQuickSettingsSummary();
+  });
   $('refreshVoicesBtn').addEventListener('click', loadVoices);
 
   $('previewVoiceBtn').addEventListener('click', () => {
@@ -586,6 +591,7 @@
     $('downloadTtsLabel').textContent = hasActiveEffects(fx)
       ? 'Effect ပါ WAV ဒေါင်းလုဒ်'
       : `${currentAudioExt.toUpperCase()} ဒေါင်းလုဒ်`;
+    updateQuickSettingsSummary();
   }
 
   function audioBufferToWavBlob(audioBuffer) {
@@ -1881,7 +1887,61 @@
     window.addEventListener('voicefu-firebase-ready', initFirebaseAuthListener, { once: true });
   }
 
+  // ==================== QUICK SETTINGS ICON BAR & 4-TAB SHEET ====================
+  function updateQuickSettingsSummary() {
+    const voiceOpt = $('voiceSelect')?.selectedOptions?.[0]?.textContent || 'ရွေးချယ်ရန်';
+    const shortVoice = voiceOpt.split('(')[0].trim().slice(0, 14) || 'Voice';
+    const emoOpt = $('emotionSelect')?.selectedOptions?.[0]?.textContent || 'ပုံမှန်';
+    const shortEmo = emoOpt.split('(')[0].trim();
+    const langOpt = $('ttsLanguageSelect')?.selectedOptions?.[0]?.textContent || 'Auto';
+    const shortLang = langOpt.includes('Auto') ? 'Auto' : langOpt.split('(')[0].trim();
+    const spd = Number($('speedSlider')?.value || 1).toFixed(2);
+    const fxKey = $('effectPresetSelect')?.value || 'none';
+    const fxShort = fxKey === 'none' ? `${spd}x` : `${spd}x • ${fxKey}`;
+
+    if ($('qsVoiceVal')) $('qsVoiceVal').textContent = shortVoice;
+    if ($('qsEmotionVal')) $('qsEmotionVal').textContent = shortEmo;
+    if ($('qsLangVal')) $('qsLangVal').textContent = shortLang;
+    if ($('qsEffectVal')) $('qsEffectVal').textContent = fxShort;
+  }
+
+  function switchSettingsTab(tabKey) {
+    $('settingsTabBar')?.querySelectorAll('.stab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.stab === tabKey);
+    });
+    $('quickSettingsBar')?.querySelectorAll('.qs-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.stab === tabKey);
+    });
+    document.querySelectorAll('.stab-pane').forEach((p) => {
+      p.classList.toggle('active', p.dataset.spane === tabKey);
+    });
+  }
+
+  function openMobileSettingsSheet(tabKey) {
+    switchSettingsTab(tabKey);
+    if (window.innerWidth <= 920) {
+      $('ttsSettingsDrawer')?.classList.add('open');
+      $('settingsSheetBackdrop')?.classList.remove('hidden');
+    }
+  }
+
+  function closeMobileSettingsSheet() {
+    $('ttsSettingsDrawer')?.classList.remove('open');
+    $('settingsSheetBackdrop')?.classList.add('hidden');
+  }
+
+  $('quickSettingsBar')?.querySelectorAll('.qs-btn').forEach((btn) => {
+    btn.addEventListener('click', () => openMobileSettingsSheet(btn.dataset.stab));
+  });
+  $('settingsTabBar')?.querySelectorAll('.stab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchSettingsTab(btn.dataset.stab));
+  });
+  $('closeSettingsSheetBtn')?.addEventListener('click', closeMobileSettingsSheet);
+  $('settingsSheetBackdrop')?.addEventListener('click', closeMobileSettingsSheet);
+  $('ttsLanguageSelect')?.addEventListener('change', updateQuickSettingsSummary);
+
   // Boot
   updateCharCount();
+  updateQuickSettingsSummary();
   loadProfiles();
 })();
