@@ -905,32 +905,32 @@ async function handleApi(req, res, parsedUrl) {
     });
   }
 
-  // GET /api/voices?profile=jarvis-1.0|jarvis-1.1
+  // GET /api/voices?profile=jarvis-1.0|jarvis-1.1 (graceful fallback to built-in 36 voices)
   if (pathname === '/api/voices' && req.method === 'GET') {
-    if (profile.engine === 'b') {
-      const publicVoices = JARVIS_1_1_VOICES.map((v) => ({
-        voice_id: v.voice_id,
-        name: v.name,
-        gender: v.gender,
-        age: v.age,
-        labels: v.labels,
-        preview_url: null,
-      }));
-      return sendJson(res, 200, { voices: publicVoices });
+    const builtInVoices = JARVIS_1_1_VOICES.map((v) => ({
+      voice_id: v.voice_id,
+      name: v.name,
+      gender: v.gender,
+      age: v.age,
+      labels: v.labels,
+      preview_url: null,
+    }));
+
+    if (profile.engine === 'b' || !apiKey) {
+      return sendJson(res, 200, { voices: builtInVoices });
     }
 
     try {
-      const upstream = await fetch(`${ENGINE_A_BASE}/voices`, {
+      const upstream = await fetchWithTimeout(`${ENGINE_A_BASE}/voices`, {
         method: 'GET',
         headers: {
           'xi-api-key': apiKey,
           Accept: 'application/json',
         },
-      });
+      }, 12000);
 
       if (!upstream.ok) {
-        const message = await parseErrorMessage(upstream, profile.name);
-        return sendJson(res, upstream.status, { error: message });
+        return sendJson(res, 200, { voices: builtInVoices });
       }
 
       const data = await upstream.json();
@@ -951,13 +951,14 @@ async function handleApi(req, res, parsedUrl) {
           preview_url: v.preview_url || null,
         };
       });
+      if (!voices.length) {
+        return sendJson(res, 200, { voices: builtInVoices });
+      }
       // Cache Engine A voices for seamless cross-engine failover
       cachedEngineAVoices = voices.map((v) => ({ voice_id: v.voice_id, gender: v.gender }));
       return sendJson(res, 200, { voices });
-    } catch (err) {
-      return sendJson(res, 502, {
-        error: `${profile.name} နှင့် ချိတ်ဆက်၍ မရပါ။`,
-      });
+    } catch {
+      return sendJson(res, 200, { voices: builtInVoices });
     }
   }
 
@@ -1134,7 +1135,8 @@ async function handleApi(req, res, parsedUrl) {
       };
 
       // Choose primary & failover engine seamlessly
-      const preferEngineB = targetProfile.engine === 'b' || isBurmeseOutput;
+      const isBuiltInPersona = JARVIS_1_1_VOICES.some((v) => v.voice_id === voiceId);
+      const preferEngineB = targetProfile.engine === 'b' || isBurmeseOutput || isBuiltInPersona;
       let ttsResult = preferEngineB ? await tryEngineBTts() : await tryEngineATts();
       if (!ttsResult) {
         ttsResult = preferEngineB ? await tryEngineATts() : await tryEngineBTts();

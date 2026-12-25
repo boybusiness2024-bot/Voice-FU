@@ -411,26 +411,28 @@ export default {
     const profileId = searchParams.get('profile') || 'jarvis-1.0';
     const profile = getProfile(profileId);
 
-    // GET /api/voices
+    // GET /api/voices (always falls back gracefully to built-in 36 voices — never shows error)
     if (pathname === '/api/voices' && request.method === 'GET') {
-      if (profile.engine === 'b') {
-        const publicVoices = JARVIS_1_1_VOICES.map((v) => ({
-          voice_id: v.voice_id,
-          name: v.name,
-          gender: v.gender,
-          age: v.age,
-          labels: v.labels,
-          preview_url: null,
-        }));
-        return jsonResponse({ voices: publicVoices });
+      const builtInVoices = JARVIS_1_1_VOICES.map((v) => ({
+        voice_id: v.voice_id,
+        name: v.name,
+        gender: v.gender,
+        age: v.age,
+        labels: v.labels,
+        preview_url: null,
+      }));
+
+      if (profile.engine === 'b' || !profile.apiKey) {
+        return jsonResponse({ voices: builtInVoices });
       }
 
-      if (!profile.apiKey) return jsonResponse({ error: FRIENDLY_BUSY_MSG }, 503);
       try {
         const upstream = await fetchWithTimeout(`${ENGINE_A_BASE}/voices`, {
           headers: { 'xi-api-key': profile.apiKey, Accept: 'application/json' },
         }, 12000);
-        if (!upstream.ok) return jsonResponse({ error: FRIENDLY_BUSY_MSG }, 503);
+        if (!upstream.ok) {
+          return jsonResponse({ voices: builtInVoices });
+        }
         const data = await upstream.json();
         const voices = (data.voices || []).map((v) => {
           const gender = normalizeGender(v.labels?.gender);
@@ -444,10 +446,11 @@ export default {
             preview_url: v.preview_url || null,
           };
         });
+        if (!voices.length) return jsonResponse({ voices: builtInVoices });
         cachedEngineAVoices = voices.map((v) => ({ voice_id: v.voice_id, gender: v.gender }));
         return jsonResponse({ voices });
       } catch {
-        return jsonResponse({ error: FRIENDLY_BUSY_MSG }, 502);
+        return jsonResponse({ voices: builtInVoices });
       }
     }
 
@@ -575,7 +578,8 @@ export default {
           return null;
         };
 
-        const preferEngineB = targetProfile.engine === 'b' || isBurmeseOutput;
+        const isBuiltInPersona = JARVIS_1_1_VOICES.some((v) => v.voice_id === voiceId);
+        const preferEngineB = targetProfile.engine === 'b' || isBurmeseOutput || isBuiltInPersona;
         let ttsResult = preferEngineB ? await tryEngineBTts() : await tryEngineATts();
         if (!ttsResult) ttsResult = preferEngineB ? await tryEngineATts() : await tryEngineBTts();
         if (!ttsResult) return jsonResponse({ error: FRIENDLY_BUSY_MSG }, 503);
