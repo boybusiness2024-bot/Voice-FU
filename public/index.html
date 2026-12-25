@@ -612,6 +612,18 @@
         <span id="authAlertMsg"></span>
       </div>
 
+      <!-- Free & Pro Status Strip inside Login Modal -->
+      <div class="auth-plan-strip">
+        <div class="auth-plan-chip auth-plan-free">
+          <strong>✦ Free Version</strong>
+          <span>ယခု အခမဲ့ ဝင်ရောက်သုံးနိုင်သည်</span>
+        </div>
+        <div id="authPlanProChip" class="auth-plan-chip auth-plan-pro locked">
+          <strong>🔒 Pro Version</strong>
+          <span>၂၇ ဇန် ၂၀၂၇ မှ ဖွင့်မည်</span>
+        </div>
+      </div>
+
       <!-- Auth Mode Tabs -->
       <div class="auth-tabs" id="authTabs">
         <button id="authTabLogin" class="auth-tab active" type="button">Log In</button>
@@ -684,6 +696,42 @@
         </button>
         <button id="backToLoginBtn" class="link-btn" type="button" style="margin-top: 10px;">← Log In သို့ ပြန်သွားမယ်</button>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== POST-LOGIN PLAN SELECTION MODAL (FREE ACTIVE / PRO LOCKED) ==================== -->
+  <div id="planGateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="planGateTitle">
+    <div class="modal-card modal-plan-gate">
+      <div class="card-header">
+        <div>
+          <h2 id="planGateTitle">Version ရွေးချယ်၍ ဝင်ရောက်ပါ</h2>
+          <p class="muted">လောလောဆယ် Free Version ကို ၁ လ အခမဲ့ အသုံးပြုနိုင်ပါသည်။</p>
+        </div>
+      </div>
+
+      <div class="gate-grid">
+        <!-- Free Version (Active & Clickable) -->
+        <button id="selectFreeVersionBtn" class="gate-card gate-card-free" type="button">
+          <div class="gate-top">
+            <span class="plan-pill plan-pill-free">✦ FREE VERSION</span>
+            <span class="gate-status-open">ဖွင့်ထားသည်</span>
+          </div>
+          <h3>Free Version</h3>
+          <p class="muted">၂၆ ဒီဇင်ဘာ ၂၀၂၆ — ၂၇ ဇန်နဝါရီ ၂၀၂၇ အထိ အခမဲ့ အသုံးပြုနိုင်ပါသည်။</p>
+          <span class="btn btn-primary" style="width: 100%; margin-top: auto;">Free Version ဖြင့် ဝင်ရောက်မယ် →</span>
+        </button>
+
+        <!-- Pro Version (Dimmed & Disabled until 27 Jan 2027) -->
+        <button id="selectProVersionBtn" class="gate-card gate-card-pro locked" type="button" disabled aria-disabled="true">
+          <div class="gate-top">
+            <span class="plan-pill plan-pill-pro">🔒 PRO VERSION</span>
+            <span id="gateProStatus" class="gate-status-locked">ပိတ်ထားသည်</span>
+          </div>
+          <h3>Pro Version</h3>
+          <p id="gateProDesc" class="muted">သတ်မှတ်ထားသော အစမ်းသုံးကာလ (၂၇ ဇန်နဝါရီ ၂၀၂၇) ပြည့်မှသာ ဖွင့်လှစ်ပေးပါမည်။</p>
+          <span id="gateProBtnText" class="btn btn-ghost" style="width: 100%; margin-top: auto;">🔒 မကြာမီ ဖွင့်လှစ်မည်</span>
+        </button>
+      </div>
     </div>
   </div>
 

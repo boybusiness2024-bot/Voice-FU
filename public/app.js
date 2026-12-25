@@ -812,9 +812,12 @@
     { stage: 4, label: 'စာသားပြောင်းလဲမှု ၁၀၀% ပြီးဆုံးပါပြီ! ✅' },
   ]);
 
-  // Generate TTS
+  // Generate TTS (Requires Login)
   $('generateTtsBtn').addEventListener('click', async () => {
     hideAlert();
+    if (!requireLoginGate('အသံထုတ်ရန် Google သို့မဟုတ် Email အကောင့် အရင်ဝင်ပေးပါ။')) {
+      return;
+    }
     const profile = getActiveProfile();
     const text = $('ttsText').value.trim();
     const voiceId = $('voiceSelect').value;
@@ -1194,9 +1197,12 @@
     }
   });
 
-  // Transcribe Audio
+  // Transcribe Audio (Requires Login)
   $('transcribeBtn').addEventListener('click', async () => {
     hideAlert();
+    if (!requireLoginGate('အသံမှ စာသားပြောင်းရန် Google သို့မဟုတ် Email အကောင့် အရင်ဝင်ပေးပါ။')) {
+      return;
+    }
     const profile = getActiveProfile();
     if (!sttAudioBlob) {
       showAlert('အသံသွင်းပါ သို့မဟုတ် အသံဖိုင် တစ်ခု တင်ပေးပါ။');
@@ -1335,6 +1341,7 @@
         '၁ လ အခမဲ့ အစမ်းသုံးကာလ ပြီးဆုံးသွားပြီဖြစ်ပါသည်။ အဆင့်မြင့် Feature များအတွက် <strong>Pro Version</strong> ကို ဝယ်ယူအသုံးပြုနိုင်ပါပြီ။';
       $('headerPlanBadge').className = 'mini-plan-badge mini-pro';
       $('headerPlanBadge').textContent = 'PRO';
+      unlockProGateUI();
       return;
     }
 
@@ -1352,6 +1359,66 @@
 
   updateLaunchCountdown();
   setInterval(updateLaunchCountdown, 1000);
+
+  // ==================== LOGIN GATE & FREE / PRO SELECTION ====================
+  function unlockProGateUI() {
+    const proBtn = $('selectProVersionBtn');
+    const proChip = $('authPlanProChip');
+    if (proBtn) {
+      proBtn.disabled = false;
+      proBtn.setAttribute('aria-disabled', 'false');
+      proBtn.classList.remove('locked');
+      $('gateProStatus').textContent = 'ဖွင့်လှစ်ပြီးပါပြီ';
+      $('gateProDesc').textContent = 'Pro Version ကို ယခု ဝယ်ယူအသုံးပြုနိုင်ပါပြီ။';
+      $('gateProBtnText').textContent = '★ Pro Version ဖြင့် ဝင်ရောက်မယ် →';
+    }
+    if (proChip) {
+      proChip.classList.remove('locked');
+      proChip.innerHTML = '<strong>★ Pro Version</strong><span>ယခု ဖွင့်လှစ်ပြီးပါပြီ</span>';
+    }
+  }
+
+  function openPlanGateModal() {
+    if (Date.now() >= FREE_TRIAL_END) {
+      unlockProGateUI();
+    }
+    $('planGateModal').classList.remove('hidden');
+  }
+
+  function closePlanGateModal() {
+    $('planGateModal').classList.add('hidden');
+  }
+
+  $('selectFreeVersionBtn').addEventListener('click', () => {
+    if (currentUser) {
+      sessionStorage.setItem(`voicefu_plan_selected_${currentUser.uid}`, 'free');
+    }
+    closePlanGateModal();
+    showAlert('Free Version ဖြင့် ဝင်ရောက်ပြီးပါပြီ။ စတင်အသုံးပြုနိုင်ပါသည်။', 'success');
+    setTimeout(hideAlert, 3000);
+  });
+
+  $('selectProVersionBtn').addEventListener('click', () => {
+    if (Date.now() < FREE_TRIAL_END) return;
+    if (currentUser) {
+      sessionStorage.setItem(`voicefu_plan_selected_${currentUser.uid}`, 'pro');
+    }
+    closePlanGateModal();
+  });
+
+  function requireLoginGate(message) {
+    if (!currentUser) {
+      openAuthModal('login');
+      showAuthAlert(message || 'ဆက်လက်အသုံးပြုရန် Google သို့မဟုတ် Email အကောင့် အရင်ဝင်ပေးပါ။');
+      return false;
+    }
+    const chosen = sessionStorage.getItem(`voicefu_plan_selected_${currentUser.uid}`);
+    if (!chosen) {
+      openPlanGateModal();
+      return false;
+    }
+    return true;
+  }
 
   // ==================== FIREBASE AUTH & CLOUD STORE UI ====================
   function showAuthAlert(msg, type = 'error') {
@@ -1580,6 +1647,11 @@
           $('userAvatar').classList.add('hidden');
           $('userInitial').textContent = displayName.charAt(0).toUpperCase();
           $('userInitial').classList.remove('hidden');
+        }
+
+        // After login, show Free (active) & Pro (dimmed/locked) selection before entering app
+        if (!sessionStorage.getItem(`voicefu_plan_selected_${user.uid}`)) {
+          openPlanGateModal();
         }
 
         try {
