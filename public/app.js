@@ -3,6 +3,8 @@
 
   // State
   let currentUser = null;
+  let currentUserProfile = null;
+  let draftPhotoURL = '';
   let savedScripts = [];
   let profiles = [];
   let activeProfileId = 'jarvis-1.1';
@@ -1625,6 +1627,188 @@
     }
   });
 
+  // ==================== USER PROFILE MODAL LOGIC ====================
+  function showProfileAlert(msg, type = 'error') {
+    const el = $('profileAlert');
+    $('profileAlertMsg').textContent = msg;
+    el.classList.remove('hidden', 'alert-success');
+    if (type === 'success') el.classList.add('alert-success');
+  }
+  function hideProfileAlert() {
+    $('profileAlert').classList.add('hidden');
+  }
+
+  function formatMemberId(uid) {
+    const clean = String(uid || '00000000').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8).padEnd(8, '0');
+    return `VF-${clean.slice(0, 4)}-${clean.slice(4, 8)}`;
+  }
+
+  function applyAvatarToUI(displayName, photoURL) {
+    const initial = (displayName || 'U').charAt(0).toUpperCase();
+    $('userNameLabel').textContent = displayName || 'User';
+    $('ccHolderName').textContent = displayName || 'Voice FU User';
+
+    if (photoURL) {
+      $('userAvatar').src = photoURL;
+      $('userAvatar').classList.remove('hidden');
+      $('userInitial').classList.add('hidden');
+      $('profilePhotoImg').src = photoURL;
+      $('profilePhotoImg').classList.remove('hidden');
+      $('profilePhotoInitial').classList.add('hidden');
+    } else {
+      $('userAvatar').classList.add('hidden');
+      $('userInitial').textContent = initial;
+      $('userInitial').classList.remove('hidden');
+      $('profilePhotoImg').classList.add('hidden');
+      $('profilePhotoInitial').textContent = initial;
+      $('profilePhotoInitial').classList.remove('hidden');
+    }
+  }
+
+  function updateProfilePlanAndCard() {
+    const isAfterFreePeriod = Date.now() >= FREE_TRIAL_END;
+    const isPro = currentUserProfile?.plan === 'pro' && isAfterFreePeriod;
+    const cc = $('memberCreditCard');
+    cc.classList.toggle('cc-pro', isPro);
+
+    if (isPro) {
+      $('ccPlanBadge').className = 'plan-pill plan-pill-pro';
+      $('ccPlanBadge').textContent = '★ PRO VERSION';
+      $('ccBalanceAmount').textContent = '★ Pro Active';
+      $('ccBalanceSub').textContent = 'Voice FU Pro Member (၄,၀၀၀ ကျပ် / လ)';
+      $('profilePlanText').textContent = 'Pro Version';
+      $('profilePlanDesc').innerHTML =
+        'သင်သည် <strong>Pro Version</strong> ကို အသုံးပြုနေပါသည်။ အဆင့်မြင့် Feature များအားလုံးကို အကန့်အသတ်မရှိ အသုံးပြုနိုင်ပါသည်။';
+    } else if (isAfterFreePeriod) {
+      $('ccPlanBadge').className = 'plan-pill plan-pill-pro';
+      $('ccPlanBadge').textContent = '★ PRO READY';
+      $('ccBalanceAmount').textContent = '0 Credits';
+      $('ccBalanceSub').textContent = 'Pro Version ဝယ်ယူရန် — မြန်မာငွေ ၄,၀၀၀ ကျပ်';
+      $('profilePlanText').textContent = 'Free Period ပြီးဆုံး';
+      $('profilePlanDesc').innerHTML =
+        '၁ လ အခမဲ့ အစမ်းသုံးကာလ ပြီးဆုံးသွားပြီဖြစ်ပါသည်။ <strong>Pro Version</strong> ကို <strong>မြန်မာငွေ ၄,၀၀၀ ကျပ်</strong> ဖြင့် ဝယ်ယူအသုံးပြုနိုင်ပါပြီ။';
+    } else {
+      $('ccPlanBadge').className = 'plan-pill plan-pill-free';
+      $('ccPlanBadge').textContent = '✦ FREE VERSION';
+      $('ccBalanceAmount').textContent = '∞ Unlimited';
+      $('ccBalanceSub').textContent = 'Free Version အစမ်းသုံးကာလ (၂၆ ဒီဇင်ဘာ ၂၀၂၆ — ၂၇ ဇန်နဝါရီ ၂၀၂၇)';
+      $('profilePlanText').textContent = 'Free Version';
+      $('profilePlanDesc').innerHTML =
+        'လောလောဆယ် ၁ လ အခမဲ့ကာလဖြစ်၍ Credit ကို <strong>Unlimited</strong> အခမဲ့ အသုံးပြုနိုင်ပါသည်။ ၁ လ ပြည့်ပြီးနောက် Pro Version ဝယ်ယူအသုံးပြုပါက <strong>မြန်မာငွေ ၄,၀၀၀ ကျပ်</strong> ကျသင့်ပါမည်။ (လက်ရှိတွင် ငွေပေးချေရန် မလိုအပ်ပါ။)';
+    }
+  }
+
+  function openProfileModal() {
+    if (!currentUser) {
+      openAuthModal('login');
+      return;
+    }
+    hideProfileAlert();
+    const displayName = currentUserProfile?.displayName || currentUser.displayName || currentUser.email?.split('@')[0] || 'User';
+    const birthday = currentUserProfile?.birthday || '';
+    draftPhotoURL = currentUserProfile?.photoURL || currentUser.photoURL || '';
+
+    $('profileEmailDisplay').textContent = currentUser.email || '';
+    $('profileNameInput').value = displayName;
+    $('profileBirthdayInput').value = birthday;
+    $('ccMemberId').textContent = formatMemberId(currentUser.uid);
+
+    applyAvatarToUI(displayName, draftPhotoURL);
+    updateProfilePlanAndCard();
+    $('profileModal').classList.remove('hidden');
+  }
+
+  function closeProfileModal() {
+    $('profileModal').classList.add('hidden');
+  }
+
+  $('openProfileBtn').addEventListener('click', openProfileModal);
+  $('closeProfileBtn').addEventListener('click', closeProfileModal);
+  $('profileModal').addEventListener('click', (e) => {
+    if (e.target === $('profileModal')) closeProfileModal();
+  });
+  $('profileSignOutBtn').addEventListener('click', async () => {
+    closeProfileModal();
+    await window.VoiceFUAuth?.logout();
+    showAlert('အကောင့်မှ ထွက်ခွာပြီးပါပြီ (Signed Out)။', 'success');
+    setTimeout(hideAlert, 3000);
+  });
+
+  // Resize & compress uploaded avatar image to crisp 200x200 JPEG data URL
+  function compressAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 200;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/jpeg', 0.8));
+        };
+        img.onerror = () => reject(new Error('ပုံဖိုင် ဖတ်၍ မရပါ။'));
+        img.src = reader.result;
+      };
+      reader.onerror = () => reject(new Error('ပုံဖိုင် ဖတ်၍ မရပါ။'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  $('uploadPhotoBtn').addEventListener('click', () => $('profilePhotoInput').click());
+  $('profilePhotoInput').addEventListener('change', async () => {
+    const file = $('profilePhotoInput').files?.[0];
+    if (!file) return;
+    hideProfileAlert();
+    try {
+      draftPhotoURL = await compressAvatarFile(file);
+      applyAvatarToUI($('profileNameInput').value.trim() || 'User', draftPhotoURL);
+    } catch (err) {
+      showProfileAlert(err.message);
+    }
+    $('profilePhotoInput').value = '';
+  });
+
+  $('removePhotoBtn').addEventListener('click', () => {
+    draftPhotoURL = '';
+    applyAvatarToUI($('profileNameInput').value.trim() || 'User', '');
+  });
+
+  $('profileNameInput').addEventListener('input', () => {
+    const nm = $('profileNameInput').value.trim() || 'Voice FU User';
+    $('ccHolderName').textContent = nm;
+  });
+
+  $('profileForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentUser || !window.VoiceFUAuth) return;
+    hideProfileAlert();
+    const btn = $('saveProfileBtn');
+    btn.disabled = true;
+    btn.textContent = 'သိမ်းဆည်းနေသည်...';
+
+    try {
+      const saved = await window.VoiceFUAuth.saveUserProfile(currentUser.uid, {
+        displayName: $('profileNameInput').value.trim(),
+        birthday: $('profileBirthdayInput').value,
+        photoURL: draftPhotoURL,
+      });
+      currentUserProfile = { ...(currentUserProfile || {}), ...saved };
+      applyAvatarToUI(saved.displayName, saved.photoURL);
+      showProfileAlert('Profile အချက်အလက်များကို သိမ်းဆည်းပြီးပါပြီ! ✅', 'success');
+    } catch (err) {
+      showProfileAlert(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Profile သိမ်းဆည်းမယ်';
+    }
+  });
+
   function initFirebaseAuthListener() {
     if (!window.VoiceFUAuth) return;
     window.VoiceFUAuth.onAuthChange(async (user) => {
@@ -1655,10 +1839,15 @@
         }
 
         try {
-          const [cloudHist, storeData] = await Promise.all([
+          const [profileDoc, cloudHist, storeData] = await Promise.all([
+            window.VoiceFUAuth.getUserProfile(user.uid),
             window.VoiceFUAuth.loadHistory(user.uid),
             window.VoiceFUAuth.loadStore(user.uid),
           ]);
+          currentUserProfile = profileDoc || { displayName, photoURL: user.photoURL || '', birthday: '', plan: 'free' };
+          applyAvatarToUI(currentUserProfile.displayName || displayName, currentUserProfile.photoURL || user.photoURL || '');
+          updateProfilePlanAndCard();
+
           const mappedCloud = cloudHist.map((c) => ({ ...c, cloudId: c.id }));
           const localOnly = historyItems.filter((h) => !h.fromCloud);
           historyItems = [...localOnly, ...mappedCloud];
@@ -1670,6 +1859,7 @@
           // Non-fatal if Firestore not yet provisioned
         }
       } else {
+        currentUserProfile = null;
         historyItems = historyItems.filter((h) => !h.fromCloud);
         renderHistory();
         savedScripts = [];

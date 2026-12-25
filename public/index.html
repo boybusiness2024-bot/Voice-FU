@@ -85,9 +85,11 @@
           Sign In / Log In
         </button>
         <div id="userAccountPill" class="user-pill hidden">
-          <img id="userAvatar" class="user-avatar hidden" alt="User avatar" />
-          <span id="userInitial" class="user-initial">U</span>
-          <span id="userNameLabel" class="user-name">User</span>
+          <button id="openProfileBtn" class="user-profile-trigger" type="button" title="Profile ကြည့်ရန် / ပြင်ဆင်ရန်">
+            <img id="userAvatar" class="user-avatar hidden" alt="User avatar" />
+            <span id="userInitial" class="user-initial">U</span>
+            <span id="userNameLabel" class="user-name">User</span>
+          </button>
           <button id="signOutBtn" class="btn btn-ghost btn-xs" type="button">Sign Out</button>
         </div>
       </div>
@@ -736,6 +738,90 @@
           <span id="gateProBtnText" class="btn btn-ghost" style="width: 100%; margin-top: auto;">🔒 မကြာမီ ဖွင့်လှစ်မည်</span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== USER PROFILE MODAL (AVATAR, NAME, BIRTHDAY, CREDIT CARD, PLAN) ==================== -->
+  <div id="profileModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card modal-profile">
+      <div class="card-header">
+        <div>
+          <h2 id="profileModalTitle">My Profile</h2>
+          <p id="profileEmailDisplay" class="muted">user@example.com</p>
+        </div>
+        <button id="closeProfileBtn" class="icon-btn" type="button" aria-label="ပိတ်ရန်">&times;</button>
+      </div>
+
+      <div id="profileAlert" class="alert hidden" role="alert">
+        <span id="profileAlertMsg"></span>
+      </div>
+
+      <!-- Virtual Credit Card & Balance -->
+      <div id="memberCreditCard" class="credit-card">
+        <div class="cc-top">
+          <div class="cc-brand">
+            <span class="cc-chip" aria-hidden="true"></span>
+            <span class="cc-label">VOICE FU CREDIT CARD</span>
+          </div>
+          <span id="ccPlanBadge" class="plan-pill plan-pill-free">✦ FREE VERSION</span>
+        </div>
+
+        <div class="cc-balance-block">
+          <span class="cc-balance-label">Credit Balance</span>
+          <div id="ccBalanceAmount" class="cc-balance-value">∞ Unlimited</div>
+          <div id="ccBalanceSub" class="cc-balance-sub">Free Version အစမ်းသုံးကာလ (၂၆ ဒီဇင်ဘာ ၂၀၂၆ — ၂၇ ဇန်နဝါရီ ၂၀၂၇)</div>
+        </div>
+
+        <div class="cc-bottom">
+          <div>
+            <span class="cc-meta-label">CARD HOLDER</span>
+            <strong id="ccHolderName" class="cc-meta-val">Voice FU User</strong>
+          </div>
+          <div style="text-align: right;">
+            <span class="cc-meta-label">MEMBER ID</span>
+            <code id="ccMemberId" class="cc-meta-code">VF-0000-0000</code>
+          </div>
+        </div>
+      </div>
+
+      <!-- Plan Notice (4,000 MMK after 1-month free period) -->
+      <div id="profilePlanNote" class="profile-plan-note">
+        <strong>✦ လက်ရှိအသုံးပြုနေသော Version: <span id="profilePlanText">Free Version</span></strong>
+        <p id="profilePlanDesc">
+          လောလောဆယ် ၁ လ အခမဲ့ကာလဖြစ်၍ Credit ကို <strong>Unlimited</strong> အခမဲ့ အသုံးပြုနိုင်ပါသည်။ ၁ လ ပြည့်ပြီးနောက် Pro Version ဝယ်ယူအသုံးပြုပါက <strong>မြန်မာငွေ ၄,၀၀၀ ကျပ်</strong> ကျသင့်ပါမည်။ (လက်ရှိတွင် ငွေပေးချေရန် မလိုအပ်ပါ။)
+        </p>
+      </div>
+
+      <!-- Avatar Picker -->
+      <div class="profile-avatar-row">
+        <div class="profile-avatar-preview">
+          <img id="profilePhotoImg" class="profile-photo-img hidden" alt="Profile photo" />
+          <span id="profilePhotoInitial" class="profile-photo-initial">U</span>
+        </div>
+        <div class="profile-avatar-actions">
+          <input id="profilePhotoInput" type="file" accept="image/*" class="hidden" />
+          <button id="uploadPhotoBtn" class="btn btn-secondary btn-sm" type="button">📷 ပုံတင်မယ် / ပြောင်းမယ်</button>
+          <button id="removePhotoBtn" class="btn btn-ghost btn-sm" type="button">ပုံဖယ်မယ်</button>
+        </div>
+      </div>
+
+      <!-- Editable Profile Details -->
+      <form id="profileForm" class="auth-form">
+        <div class="field">
+          <label for="profileNameInput">အမည် (Display Name)</label>
+          <input id="profileNameInput" type="text" class="input" required maxlength="120" placeholder="သင့်အမည် ရိုက်ထည့်ပါ" />
+        </div>
+
+        <div class="field">
+          <label for="profileBirthdayInput">မွေးနေ့ (Birthday)</label>
+          <input id="profileBirthdayInput" type="date" class="input" />
+        </div>
+
+        <div class="profile-form-footer">
+          <button id="profileSignOutBtn" class="btn btn-danger-ghost btn-sm" type="button">Sign Out</button>
+          <button id="saveProfileBtn" class="btn btn-primary" type="submit">Profile သိမ်းဆည်းမယ်</button>
+        </div>
+      </form>
     </div>
   </div>
 

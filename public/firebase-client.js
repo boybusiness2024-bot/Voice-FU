@@ -92,25 +92,29 @@ function requireFirebase() {
 }
 
 async function syncUserProfile(user) {
-  if (!db || !user) return;
+  if (!db || !user) return null;
   try {
     const ref = doc(db, 'users', user.uid);
     const snap = await getDoc(ref);
     const provider = user.providerData?.[0]?.providerId || 'password';
+    const existing = snap.exists() ? snap.data() : null;
     const payload = {
-      displayName: (user.displayName || user.email?.split('@')[0] || 'User').slice(0, 120),
+      displayName: (existing?.displayName || user.displayName || user.email?.split('@')[0] || 'User').slice(0, 120),
       email: (user.email || '').slice(0, 254),
-      photoURL: (user.photoURL || '').slice(0, 1024),
+      photoURL: (existing?.photoURL || user.photoURL || '').slice(0, 80000),
       provider: provider.slice(0, 40),
+      birthday: existing?.birthday || '',
       lastLoginAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
     if (!snap.exists()) {
+      payload.plan = 'free';
       payload.createdAt = serverTimestamp();
     }
     await setDoc(ref, payload, { merge: true });
+    return { ...existing, ...payload };
   } catch {
-    // Non-fatal
+    return null;
   }
 }
 
@@ -182,6 +186,47 @@ window.VoiceFUAuth = {
   async logout() {
     if (!auth) return;
     await signOut(auth);
+  },
+
+  // ==================== FIRESTORE USER PROFILE ====================
+  async getUserProfile(uid) {
+    if (!db || !uid) return null;
+    const snap = await getDoc(doc(db, 'users', uid));
+    return snap.exists() ? snap.data() : null;
+  },
+
+  async saveUserProfile(uid, { displayName, birthday, photoURL }) {
+    requireFirebase();
+    const user = auth.currentUser;
+    const cleanName = String(displayName || '').trim().slice(0, 120);
+    if (!cleanName) throw new Error('အမည် ထည့်သွင်းပေးပါ။');
+    const cleanBirthday = String(birthday || '').trim();
+    if (cleanBirthday && !/^\d{4}-\d{2}-\d{2}$/.test(cleanBirthday)) {
+      throw new Error('မွေးနေ့ ပုံစံ မမှန်ကန်ပါ။');
+    }
+    const cleanPhoto = String(photoURL || '').trim().slice(0, 80000);
+
+    // Update Firebase Auth displayName (and photoURL only if it's an http(s) URL)
+    if (user) {
+      const authUpdate = { displayName: cleanName };
+      if (!cleanPhoto || /^https?:\/\//i.test(cleanPhoto)) {
+        authUpdate.photoURL = cleanPhoto || null;
+      }
+      await updateProfile(user, authUpdate).catch(() => {});
+    }
+
+    const ref = doc(db, 'users', uid);
+    await setDoc(
+      ref,
+      {
+        displayName: cleanName,
+        birthday: cleanBirthday,
+        photoURL: cleanPhoto,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return { displayName: cleanName, birthday: cleanBirthday, photoURL: cleanPhoto };
   },
 
   // ==================== FIRESTORE HISTORY ====================
