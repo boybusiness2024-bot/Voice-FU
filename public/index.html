@@ -80,6 +80,16 @@
           <span class="status-dot"></span>
           <span id="statusText">ချိတ်ဆက်နေသည်...</span>
         </span>
+        <!-- Auth Controls -->
+        <button id="openAuthBtn" class="btn btn-primary btn-sm" type="button">
+          Sign In / Log In
+        </button>
+        <div id="userAccountPill" class="user-pill hidden">
+          <img id="userAvatar" class="user-avatar hidden" alt="User avatar" />
+          <span id="userInitial" class="user-initial">U</span>
+          <span id="userNameLabel" class="user-name">User</span>
+          <button id="signOutBtn" class="btn btn-ghost btn-xs" type="button">Sign Out</button>
+        </div>
       </div>
     </header>
 
@@ -135,6 +145,7 @@
                 <button class="chip" type="button" data-sample="my">မြန်မာ နမူနာ</button>
                 <button class="chip" type="button" data-sample="en">English Sample</button>
                 <button class="chip" type="button" data-sample="jp">日本語</button>
+                <button id="saveScriptBtn" class="chip chip-cloud" type="button" title="Firebase Cloud Store ထဲ သိမ်းရန်">☁ သိမ်းမယ်</button>
                 <button id="clearTtsBtn" class="chip chip-muted" type="button">ရှင်းမယ်</button>
               </div>
             </div>
@@ -196,12 +207,13 @@
             <audio id="ttsAudio" class="audio-player" controls></audio>
           </div>
 
-          <!-- Session History -->
+          <!-- Session / Cloud History -->
           <div class="card">
             <div class="card-header">
               <div class="header-left-group">
                 <h2>မှတ်တမ်း <span class="en-hint">History</span></h2>
                 <span id="historyCount" class="badge">0</span>
+                <span id="cloudSyncBadge" class="cloud-badge hidden">☁ Cloud Synced</span>
               </div>
               <button id="clearAllHistoryBtn" class="btn btn-danger-ghost btn-sm hidden" type="button">
                 🗑 အားလုံးဖျက်မယ်
@@ -209,6 +221,19 @@
             </div>
             <div id="historyList" class="history-list">
               <p class="empty-state">အသံပြောင်းပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် ပေါ်လာပါမည်။</p>
+            </div>
+          </div>
+
+          <!-- Cloud Saved Scripts / Store -->
+          <div id="cloudStoreCard" class="card hidden">
+            <div class="card-header">
+              <div class="header-left-group">
+                <h2>သိမ်းဆည်းထားသော စာသားများ <span class="en-hint">Saved Store</span></h2>
+                <span id="storeCount" class="badge">0</span>
+              </div>
+            </div>
+            <div id="storeList" class="history-list">
+              <p class="empty-state">☁ သိမ်းမယ် ခလုတ်ကို နှိပ်၍ စာသားများကို Cloud ထဲတွင် သိမ်းဆည်းနိုင်ပါသည်။</p>
             </div>
           </div>
         </div>
@@ -572,6 +597,98 @@
     </footer>
   </div>
 
+  <!-- ==================== FIREBASE AUTH MODAL (GOOGLE, LOGIN, SIGNUP, FORGOT PASSWORD) ==================== -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card modal-auth">
+      <div class="card-header">
+        <div>
+          <h2 id="authModalTitle">Voice FU အကောင့် ဝင်ရောက်ရန်</h2>
+          <p class="muted">History နှင့် Saved Data များကို Cloud တွင် သိမ်းဆည်းရန် ဝင်ရောက်ပါ။</p>
+        </div>
+        <button id="closeAuthBtn" class="icon-btn" type="button" aria-label="ပိတ်ရန်">&times;</button>
+      </div>
+
+      <div id="authAlert" class="alert hidden" role="alert">
+        <span id="authAlertMsg"></span>
+      </div>
+
+      <!-- Auth Mode Tabs -->
+      <div class="auth-tabs" id="authTabs">
+        <button id="authTabLogin" class="auth-tab active" type="button">Log In</button>
+        <button id="authTabSignup" class="auth-tab" type="button">Sign Up</button>
+        <button id="authTabForgot" class="auth-tab" type="button">Forgot Password</button>
+      </div>
+
+      <!-- Google Sign-In Button -->
+      <div id="googleBtnWrap">
+        <button id="googleSignInBtn" class="btn btn-google" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          </svg>
+          <span>Google ဖြင့် ဝင်ရောက်မယ် (Google Sign In)</span>
+        </button>
+        <div class="auth-divider"><span>သို့မဟုတ် Email ဖြင့်</span></div>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="auth-form">
+        <div class="field">
+          <label for="loginEmail">အီးမေးလ် (Email)</label>
+          <input id="loginEmail" type="email" class="input" required placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">စကားဝှက် (Password)</label>
+          <input id="loginPassword" type="password" class="input" required placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <div class="auth-row-between">
+          <button id="goToForgotBtn" class="link-btn" type="button">စကားဝှက် မေ့သွားပြီလား? (Forgot Password)</button>
+        </div>
+        <button id="loginSubmitBtn" class="btn btn-primary" type="submit" style="width: 100%; margin-top: 10px;">
+          Log In ဝင်ရောက်မယ်
+        </button>
+      </form>
+
+      <!-- Sign Up Form -->
+      <form id="signupForm" class="auth-form hidden">
+        <div class="field">
+          <label for="signupName">အမည် (Display Name)</label>
+          <input id="signupName" type="text" class="input" required placeholder="သင့်အမည်" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="signupEmail">အီးမေးလ် (Email)</label>
+          <input id="signupEmail" type="email" class="input" required placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="signupPassword">စကားဝှက် (အနည်းဆုံး ၆ လုံး)</label>
+          <input id="signupPassword" type="password" class="input" required minlength="6" placeholder="••••••••" autocomplete="new-password" />
+        </div>
+        <button id="signupSubmitBtn" class="btn btn-primary" type="submit" style="width: 100%; margin-top: 8px;">
+          အကောင့်အသစ် ဖွင့်မယ် (Sign Up)
+        </button>
+      </form>
+
+      <!-- Forgot Password Form -->
+      <form id="forgotForm" class="auth-form hidden">
+        <p class="muted" style="margin-bottom: 12px;">
+          သင့်အကောင့် Email ကို ရိုက်ထည့်ပါ။ စကားဝှက် အသစ်ပြန်လည်သတ်မှတ်ရန် Reset Link ပေးပို့ပေးပါမည်။
+        </p>
+        <div class="field">
+          <label for="forgotEmail">အီးမေးလ် (Email)</label>
+          <input id="forgotEmail" type="email" class="input" required placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <button id="forgotSubmitBtn" class="btn btn-primary" type="submit" style="width: 100%; margin-top: 8px;">
+          Password Reset Link ပို့မယ်
+        </button>
+        <button id="backToLoginBtn" class="link-btn" type="button" style="margin-top: 10px;">← Log In သို့ ပြန်သွားမယ်</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/firebase-config.js"></script>
+  <script type="module" src="/firebase-client.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

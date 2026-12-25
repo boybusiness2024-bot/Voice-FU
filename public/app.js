@@ -2,6 +2,8 @@
   const $ = (id) => document.getElementById(id);
 
   // State
+  let currentUser = null;
+  let savedScripts = [];
   let profiles = [];
   let activeProfileId = 'jarvis-1.1';
   let allVoices = [];
@@ -888,9 +890,16 @@
 
       addHistoryItem({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        type: 'tts',
         text: wasTranslated ? `${text} → ${spokenText}` : text,
+        spokenText,
+        translated: wasTranslated,
         profileName: profile.name,
         voiceName,
+        emotion: $('emotionSelect').value,
+        language: $('ttsLanguageSelect').value,
+        speed: Number($('speedSlider').value),
+        effectPreset: $('effectPresetSelect').value,
         emotionText,
         ext,
         blob,
@@ -945,37 +954,50 @@
       const playBtn = document.createElement('button');
       playBtn.className = 'btn btn-secondary btn-sm';
       playBtn.type = 'button';
-      playBtn.textContent = '▶';
-      playBtn.title = 'နားထောင်ရန်';
+      playBtn.textContent = h.url ? '▶' : '↺';
+      playBtn.title = h.url ? 'နားထောင်ရန်' : 'စာသားပြန်တင်ရန်';
       playBtn.addEventListener('click', () => {
-        currentAudioBlob = h.blob;
-        currentAudioExt = h.ext;
-        $('ttsOutputCard').classList.remove('hidden');
-        $('ttsAudio').src = h.url;
-        applyLiveAudioEffects();
-        $('ttsAudio').play().catch(() => {});
+        if (h.url) {
+          currentAudioBlob = h.blob;
+          currentAudioExt = h.ext;
+          $('ttsOutputCard').classList.remove('hidden');
+          $('ttsAudio').src = h.url;
+          applyLiveAudioEffects();
+          $('ttsAudio').play().catch(() => {});
+        } else {
+          $('ttsText').value = h.text;
+          updateCharCount();
+          switchTab('tts');
+          $('ttsText').focus();
+        }
       });
 
-      const dl = document.createElement('a');
-      dl.className = 'btn btn-ghost btn-sm';
-      dl.href = h.url;
-      dl.download = `voice-fu-${Date.now()}.${h.ext}`;
-      dl.textContent = '↓';
-      dl.title = 'ဒေါင်းလုဒ်';
+      actions.appendChild(playBtn);
+
+      if (h.url) {
+        const dl = document.createElement('a');
+        dl.className = 'btn btn-ghost btn-sm';
+        dl.href = h.url;
+        dl.download = `voice-fu-${Date.now()}.${h.ext}`;
+        dl.textContent = '↓';
+        dl.title = 'ဒေါင်းလုဒ်';
+        actions.appendChild(dl);
+      }
 
       const delBtn = document.createElement('button');
       delBtn.className = 'btn btn-danger-ghost btn-sm';
       delBtn.type = 'button';
       delBtn.textContent = '🗑';
       delBtn.title = 'ဖျက်ရန်';
-      delBtn.addEventListener('click', () => {
-        URL.revokeObjectURL(h.url);
+      delBtn.addEventListener('click', async () => {
+        if (h.url) URL.revokeObjectURL(h.url);
+        if (currentUser && h.cloudId && window.VoiceFUAuth) {
+          window.VoiceFUAuth.deleteHistory(currentUser.uid, h.cloudId).catch(() => {});
+        }
         historyItems = historyItems.filter((item) => item.id !== h.id);
         renderHistory();
       });
 
-      actions.appendChild(playBtn);
-      actions.appendChild(dl);
       actions.appendChild(delBtn);
 
       row.appendChild(info);
@@ -987,14 +1009,24 @@
   function addHistoryItem(item) {
     historyItems.unshift(item);
     renderHistory();
+    if (currentUser && window.VoiceFUAuth) {
+      window.VoiceFUAuth.saveHistory(currentUser.uid, item)
+        .then((cloudId) => {
+          if (cloudId) item.cloudId = cloudId;
+        })
+        .catch(() => {});
+    }
   }
 
   $('clearAllHistoryBtn').addEventListener('click', () => {
     for (const h of historyItems) {
-      URL.revokeObjectURL(h.url);
+      if (h.url) URL.revokeObjectURL(h.url);
     }
     historyItems = [];
     renderHistory();
+    if (currentUser && window.VoiceFUAuth) {
+      window.VoiceFUAuth.clearHistory(currentUser.uid).catch(() => {});
+    }
   });
 
   // ==================== SPEECH TO TEXT ====================
@@ -1320,6 +1352,265 @@
 
   updateLaunchCountdown();
   setInterval(updateLaunchCountdown, 1000);
+
+  // ==================== FIREBASE AUTH & CLOUD STORE UI ====================
+  function showAuthAlert(msg, type = 'error') {
+    const el = $('authAlert');
+    $('authAlertMsg').textContent = msg;
+    el.classList.remove('hidden', 'alert-success');
+    if (type === 'success') el.classList.add('alert-success');
+  }
+  function hideAuthAlert() {
+    $('authAlert').classList.add('hidden');
+  }
+
+  function switchAuthMode(mode) {
+    hideAuthAlert();
+    $('authTabLogin').classList.toggle('active', mode === 'login');
+    $('authTabSignup').classList.toggle('active', mode === 'signup');
+    $('authTabForgot').classList.toggle('active', mode === 'forgot');
+    $('loginForm').classList.toggle('hidden', mode !== 'login');
+    $('signupForm').classList.toggle('hidden', mode !== 'signup');
+    $('forgotForm').classList.toggle('hidden', mode !== 'forgot');
+    $('googleBtnWrap').classList.toggle('hidden', mode === 'forgot');
+  }
+
+  function openAuthModal(mode = 'login') {
+    switchAuthMode(mode);
+    $('authModal').classList.remove('hidden');
+  }
+  function closeAuthModal() {
+    $('authModal').classList.add('hidden');
+    hideAuthAlert();
+  }
+
+  $('openAuthBtn').addEventListener('click', () => openAuthModal('login'));
+  $('closeAuthBtn').addEventListener('click', closeAuthModal);
+  $('authModal').addEventListener('click', (e) => {
+    if (e.target === $('authModal')) closeAuthModal();
+  });
+  $('authTabLogin').addEventListener('click', () => switchAuthMode('login'));
+  $('authTabSignup').addEventListener('click', () => switchAuthMode('signup'));
+  $('authTabForgot').addEventListener('click', () => switchAuthMode('forgot'));
+  $('goToForgotBtn').addEventListener('click', () => switchAuthMode('forgot'));
+  $('backToLoginBtn').addEventListener('click', () => switchAuthMode('login'));
+
+  $('googleSignInBtn').addEventListener('click', async () => {
+    hideAuthAlert();
+    try {
+      await window.VoiceFUAuth?.signInWithGoogle();
+      closeAuthModal();
+      showAlert('Google အကောင့်ဖြင့် အောင်မြင်စွာ ဝင်ရောက်ပြီးပါပြီ။', 'success');
+      setTimeout(hideAlert, 3000);
+    } catch (err) {
+      showAuthAlert(err.message);
+    }
+  });
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAuthAlert();
+    const btn = $('loginSubmitBtn');
+    btn.disabled = true;
+    try {
+      await window.VoiceFUAuth?.signInEmail($('loginEmail').value.trim(), $('loginPassword').value);
+      closeAuthModal();
+      showAlert('အကောင့် ဝင်ရောက်မှု အောင်မြင်ပါသည်။', 'success');
+      setTimeout(hideAlert, 3000);
+    } catch (err) {
+      showAuthAlert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('signupForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAuthAlert();
+    const btn = $('signupSubmitBtn');
+    btn.disabled = true;
+    try {
+      await window.VoiceFUAuth?.signUpEmail(
+        $('signupName').value.trim(),
+        $('signupEmail').value.trim(),
+        $('signupPassword').value
+      );
+      closeAuthModal();
+      showAlert('အကောင့်အသစ် ဖွင့်လှစ်ပြီးပါပြီ။', 'success');
+      setTimeout(hideAlert, 3000);
+    } catch (err) {
+      showAuthAlert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('forgotForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAuthAlert();
+    const btn = $('forgotSubmitBtn');
+    btn.disabled = true;
+    try {
+      await window.VoiceFUAuth?.resetPassword($('forgotEmail').value.trim());
+      showAuthAlert('Password Reset Link ကို သင့် Email သို့ ပေးပို့ပြီးပါပြီ။ Inbox / Spam ကို စစ်ဆေးပါ။', 'success');
+    } catch (err) {
+      showAuthAlert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('signOutBtn').addEventListener('click', async () => {
+    await window.VoiceFUAuth?.logout();
+    showAlert('အကောင့်မှ ထွက်ခွာပြီးပါပြီ (Signed Out)။', 'success');
+    setTimeout(hideAlert, 3000);
+  });
+
+  function renderSavedScripts() {
+    $('storeCount').textContent = String(savedScripts.length);
+    const list = $('storeList');
+    list.innerHTML = '';
+    if (!savedScripts.length) {
+      list.innerHTML = '<p class="empty-state">☁ သိမ်းမယ် ခလုတ်ကို နှိပ်၍ စာသားများကို Cloud ထဲတွင် သိမ်းဆည်းနိုင်ပါသည်။</p>';
+      return;
+    }
+    for (const s of savedScripts) {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+
+      const info = document.createElement('div');
+      info.style.minWidth = '0';
+      info.style.flex = '1';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'history-text';
+      titleEl.textContent = s.title || s.text;
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'history-meta';
+      metaEl.textContent = s.text.slice(0, 80);
+
+      info.appendChild(titleEl);
+      info.appendChild(metaEl);
+
+      const actions = document.createElement('div');
+      actions.className = 'history-actions';
+
+      const loadBtn = document.createElement('button');
+      loadBtn.className = 'btn btn-secondary btn-sm';
+      loadBtn.type = 'button';
+      loadBtn.textContent = 'သုံးမယ်';
+      loadBtn.addEventListener('click', () => {
+        $('ttsText').value = s.text;
+        updateCharCount();
+        switchTab('tts');
+        $('ttsText').focus();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-danger-ghost btn-sm';
+      delBtn.type = 'button';
+      delBtn.textContent = '🗑';
+      delBtn.addEventListener('click', async () => {
+        if (currentUser && window.VoiceFUAuth) {
+          await window.VoiceFUAuth.deleteStoreItem(currentUser.uid, s.id).catch(() => {});
+        }
+        savedScripts = savedScripts.filter((x) => x.id !== s.id);
+        renderSavedScripts();
+      });
+
+      actions.appendChild(loadBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(info);
+      row.appendChild(actions);
+      list.appendChild(row);
+    }
+  }
+
+  $('saveScriptBtn').addEventListener('click', async () => {
+    const text = $('ttsText').value.trim();
+    if (!text) {
+      showAlert('သိမ်းဆည်းရန် စာသား အရင်ရိုက်ထည့်ပေးပါ။');
+      return;
+    }
+    if (!currentUser) {
+      openAuthModal('login');
+      showAuthAlert('Cloud Store ထဲတွင် သိမ်းဆည်းရန် အကောင့် အရင်ဝင်ပေးပါ။');
+      return;
+    }
+    try {
+      const title = text.slice(0, 42) + (text.length > 42 ? '...' : '');
+      const settings = {
+        profile: activeProfileId,
+        voiceId: $('voiceSelect').value,
+        emotion: $('emotionSelect').value,
+        language: $('ttsLanguageSelect').value,
+        speed: Number($('speedSlider').value),
+        effectPreset: $('effectPresetSelect').value,
+      };
+      const id = await window.VoiceFUAuth.saveScript(currentUser.uid, title, text, settings);
+      savedScripts.unshift({ id, title, text, settings });
+      renderSavedScripts();
+      showAlert('စာသားကို Firebase Cloud Store ထဲတွင် သိမ်းဆည်းပြီးပါပြီ။', 'success');
+      setTimeout(hideAlert, 2500);
+    } catch (err) {
+      showAlert(`သိမ်းဆည်းမှု မအောင်မြင်ပါ: ${err.message}`);
+    }
+  });
+
+  function initFirebaseAuthListener() {
+    if (!window.VoiceFUAuth) return;
+    window.VoiceFUAuth.onAuthChange(async (user) => {
+      currentUser = user;
+      const loggedIn = Boolean(user);
+
+      $('openAuthBtn').classList.toggle('hidden', loggedIn);
+      $('userAccountPill').classList.toggle('hidden', !loggedIn);
+      $('cloudSyncBadge').classList.toggle('hidden', !loggedIn);
+      $('cloudStoreCard').classList.toggle('hidden', !loggedIn);
+
+      if (loggedIn) {
+        const displayName = user.displayName || user.email?.split('@')[0] || 'User';
+        $('userNameLabel').textContent = displayName;
+        if (user.photoURL) {
+          $('userAvatar').src = user.photoURL;
+          $('userAvatar').classList.remove('hidden');
+          $('userInitial').classList.add('hidden');
+        } else {
+          $('userAvatar').classList.add('hidden');
+          $('userInitial').textContent = displayName.charAt(0).toUpperCase();
+          $('userInitial').classList.remove('hidden');
+        }
+
+        try {
+          const [cloudHist, storeData] = await Promise.all([
+            window.VoiceFUAuth.loadHistory(user.uid),
+            window.VoiceFUAuth.loadStore(user.uid),
+          ]);
+          const mappedCloud = cloudHist.map((c) => ({ ...c, cloudId: c.id }));
+          const localOnly = historyItems.filter((h) => !h.fromCloud);
+          historyItems = [...localOnly, ...mappedCloud];
+          renderHistory();
+
+          savedScripts = storeData.scripts || [];
+          renderSavedScripts();
+        } catch {
+          // Non-fatal if Firestore not yet provisioned
+        }
+      } else {
+        historyItems = historyItems.filter((h) => !h.fromCloud);
+        renderHistory();
+        savedScripts = [];
+        renderSavedScripts();
+      }
+    });
+  }
+
+  if (window.VoiceFUAuth) {
+    initFirebaseAuthListener();
+  } else {
+    window.addEventListener('voicefu-firebase-ready', initFirebaseAuthListener, { once: true });
+  }
 
   // Boot
   updateCharCount();

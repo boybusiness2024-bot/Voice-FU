@@ -1190,6 +1190,134 @@ input[type='range'] {
   margin-top: 8px;
 }
 
+/* ==================== AUTH UI & CLOUD STORE ==================== */
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+}
+.user-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.user-initial {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #06b6d4);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.user-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-cloud {
+  border-color: rgba(6, 182, 212, 0.4);
+  background: rgba(6, 182, 212, 0.12);
+  color: #67e8f9;
+}
+.chip-cloud:hover {
+  background: rgba(6, 182, 212, 0.24);
+}
+.cloud-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  color: #6ee7b7;
+}
+
+.modal-auth {
+  max-width: 440px;
+}
+.auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(10, 14, 24, 0.75);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.auth-tab {
+  padding: 8px 6px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.auth-tab.active {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn-google {
+  width: 100%;
+  background: #fff;
+  color: #1e293b;
+  border-color: rgba(255, 255, 255, 0.2);
+  font-weight: 600;
+}
+.btn-google:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.auth-row-between {
+  display: flex;
+  justify-content: flex-end;
+}
+.link-btn {
+  background: none;
+  border: none;
+  color: #67e8f9;
+  font-family: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+
 /* Footer */
 .footer {
   margin-top: 30px;

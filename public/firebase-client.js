@@ -1,0 +1,285 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  updateProfile,
+  signOut,
+  onAuthStateChanged,
+} from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  addDoc,
+  getDoc,
+  getDocs,
+  deleteDoc,
+  collection,
+  query,
+  orderBy,
+  limit,
+  writeBatch,
+  serverTimestamp,
+} from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
+
+const cfg = window.VOICE_FU_FIREBASE_CONFIG || {};
+const isConfigured = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId);
+
+let app = null;
+let auth = null;
+let db = null;
+let googleProvider = null;
+
+if (isConfigured) {
+  app = initializeApp({
+    apiKey: cfg.apiKey,
+    authDomain: cfg.authDomain,
+    projectId: cfg.projectId,
+    storageBucket: cfg.storageBucket || undefined,
+    messagingSenderId: cfg.messagingSenderId || undefined,
+    appId: cfg.appId,
+  });
+  auth = getAuth(app);
+  const dbId = (cfg.databaseId || '').trim();
+  db = dbId && dbId !== '(default)' ? getFirestore(app, dbId) : getFirestore(app);
+  googleProvider = new GoogleAuthProvider();
+  googleProvider.setCustomParameters({ prompt: 'select_account' });
+  getRedirectResult(auth).catch(() => {});
+}
+
+function mapAuthError(err) {
+  const code = err?.code || '';
+  if (code === 'auth/invalid-email') return 'အီးမေးလ် ပုံစံ မမှန်ကန်ပါ။';
+  if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') return 'အီးမေးလ် သို့မဟုတ် စကားဝှက် မမှန်ကန်ပါ။';
+  if (code === 'auth/wrong-password') return 'စကားဝှက် မမှန်ကန်ပါ။';
+  if (code === 'auth/email-already-in-use') return 'ဤအီးမေးလ်ဖြင့် အကောင့် ဖွင့်ပြီးသား ဖြစ်ပါသည်။';
+  if (code === 'auth/weak-password') return 'စကားဝှက်သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။';
+  if (code === 'auth/popup-closed-by-user') return 'Google Login ဝင်းဒိုးကို ပိတ်လိုက်ပါသည်။';
+  if (code === 'auth/unauthorized-domain') return 'Firebase Console ရှိ Authorized Domains ထဲတွင် ဤ Domain ကို ထည့်သွင်းပေးပါ။';
+  if (code === 'auth/too-many-requests') return 'ကြိုးစားမှု များလွန်းနေပါသည်။ ခဏစောင့်ပြီး ပြန်စမ်းပါ။';
+  return err?.message || 'အကောင့် ချိတ်ဆက်မှု မအောင်မြင်ပါ။';
+}
+
+function requireFirebase() {
+  if (!isConfigured || !auth || !db) {
+    throw new Error('Firebase Configuration မထည့်သွင်းရသေးပါ။ public/firebase-config.js တွင် သင့် Firebase Project အချက်အလက် ထည့်သွင်းပေးပါ။');
+  }
+}
+
+async function syncUserProfile(user) {
+  if (!db || !user) return;
+  try {
+    const ref = doc(db, 'users', user.uid);
+    const snap = await getDoc(ref);
+    const provider = user.providerData?.[0]?.providerId || 'password';
+    const payload = {
+      displayName: (user.displayName || user.email?.split('@')[0] || 'User').slice(0, 120),
+      email: (user.email || '').slice(0, 254),
+      photoURL: (user.photoURL || '').slice(0, 1024),
+      provider: provider.slice(0, 40),
+      lastLoginAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (!snap.exists()) {
+      payload.createdAt = serverTimestamp();
+    }
+    await setDoc(ref, payload, { merge: true });
+  } catch {
+    // Non-fatal
+  }
+}
+
+window.VoiceFUAuth = {
+  isConfigured,
+
+  onAuthChange(callback) {
+    if (!auth) {
+      callback(null);
+      return () => {};
+    }
+    return onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        await syncUserProfile(user);
+      }
+      callback(user);
+    });
+  },
+
+  async signInWithGoogle() {
+    requireFirebase();
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      await syncUserProfile(cred.user);
+      return cred.user;
+    } catch (err) {
+      if (err?.code === 'auth/popup-blocked') {
+        await signInWithRedirect(auth, googleProvider);
+        return null;
+      }
+      throw new Error(mapAuthError(err));
+    }
+  },
+
+  async signInEmail(email, password) {
+    requireFirebase();
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      await syncUserProfile(cred.user);
+      return cred.user;
+    } catch (err) {
+      throw new Error(mapAuthError(err));
+    }
+  },
+
+  async signUpEmail(name, email, password) {
+    requireFirebase();
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      if (name) {
+        await updateProfile(cred.user, { displayName: name.slice(0, 120) });
+      }
+      await syncUserProfile(cred.user);
+      return cred.user;
+    } catch (err) {
+      throw new Error(mapAuthError(err));
+    }
+  },
+
+  async resetPassword(email) {
+    requireFirebase();
+    try {
+      await sendPasswordResetEmail(auth, email);
+    } catch (err) {
+      throw new Error(mapAuthError(err));
+    }
+  },
+
+  async logout() {
+    if (!auth) return;
+    await signOut(auth);
+  },
+
+  // ==================== FIRESTORE HISTORY ====================
+  async loadHistory(uid) {
+    if (!db || !uid) return [];
+    const q = query(
+      collection(db, 'users', uid, 'history'),
+      orderBy('createdAt', 'desc'),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const ts = data.createdAt?.toDate ? data.createdAt.toDate() : new Date();
+      return {
+        id: d.id,
+        fromCloud: true,
+        type: data.type || 'tts',
+        text: data.text || '',
+        spokenText: data.spokenText || data.text || '',
+        translated: Boolean(data.translated),
+        profileName: data.profileName || 'Jarlab Voice',
+        voiceName: data.voiceName || 'Voice',
+        emotion: data.emotion || 'neutral',
+        language: data.language || '',
+        speed: Number(data.speed) || 1.0,
+        effectPreset: data.effectPreset || 'none',
+        time: ts.toLocaleTimeString(),
+      };
+    });
+  },
+
+  async saveHistory(uid, item) {
+    if (!db || !uid) return null;
+    const docRef = await addDoc(collection(db, 'users', uid, 'history'), {
+      type: item.type === 'stt' ? 'stt' : 'tts',
+      text: String(item.text || '').slice(0, 10000),
+      spokenText: String(item.spokenText || item.text || '').slice(0, 10000),
+      translated: Boolean(item.translated),
+      profileName: String(item.profileName || 'Jarlab Voice').slice(0, 80),
+      voiceName: String(item.voiceName || 'Voice').slice(0, 120),
+      emotion: String(item.emotion || 'neutral').slice(0, 60),
+      language: String(item.language || '').slice(0, 40),
+      speed: Math.min(2.0, Math.max(0.5, Number(item.speed) || 1.0)),
+      effectPreset: String(item.effectPreset || 'none').slice(0, 40),
+      createdAt: serverTimestamp(),
+    });
+    return docRef.id;
+  },
+
+  async deleteHistory(uid, docId) {
+    if (!db || !uid || !docId) return;
+    await deleteDoc(doc(db, 'users', uid, 'history', docId));
+  },
+
+  async clearHistory(uid) {
+    if (!db || !uid) return;
+    const snap = await getDocs(collection(db, 'users', uid, 'history'));
+    const batch = writeBatch(db);
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  },
+
+  // ==================== FIRESTORE USER STORE (PREFERENCES & SAVED SCRIPTS) ====================
+  async loadStore(uid) {
+    if (!db || !uid) return { preferences: null, scripts: [] };
+    const snap = await getDocs(collection(db, 'users', uid, 'store'));
+    let preferences = null;
+    const scripts = [];
+    snap.docs.forEach((d) => {
+      const data = d.data();
+      if (d.id === 'preferences' || data.kind === 'preferences') {
+        preferences = data.settings || null;
+      } else {
+        scripts.push({
+          id: d.id,
+          kind: data.kind || 'script',
+          title: data.title || 'Saved Script',
+          text: data.text || '',
+          settings: data.settings || {},
+        });
+      }
+    });
+    return { preferences, scripts };
+  },
+
+  async savePreferences(uid, settings) {
+    if (!db || !uid) return;
+    const ref = doc(db, 'users', uid, 'store', 'preferences');
+    const snap = await getDoc(ref);
+    const payload = {
+      kind: 'preferences',
+      title: 'User Preferences',
+      settings,
+      updatedAt: serverTimestamp(),
+    };
+    if (!snap.exists()) payload.createdAt = serverTimestamp();
+    await setDoc(ref, payload, { merge: true });
+  },
+
+  async saveScript(uid, title, text, settings = {}) {
+    if (!db || !uid) return null;
+    const docRef = await addDoc(collection(db, 'users', uid, 'store'), {
+      kind: 'script',
+      title: String(title || 'Saved Script').slice(0, 120),
+      text: String(text || '').slice(0, 10000),
+      settings,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return docRef.id;
+  },
+
+  async deleteStoreItem(uid, itemId) {
+    if (!db || !uid || !itemId) return;
+    await deleteDoc(doc(db, 'users', uid, 'store', itemId));
+  },
+};
+
+window.dispatchEvent(new CustomEvent('voicefu-firebase-ready'));
