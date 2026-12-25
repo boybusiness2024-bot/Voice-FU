@@ -372,13 +372,13 @@ export default {
 
     if (pathname === '/api/firebase-config' && request.method === 'GET') {
       const cfg = {
-        apiKey: (env.FIREBASE_API_KEY || '').trim(),
-        authDomain: (env.FIREBASE_AUTH_DOMAIN || '').trim(),
-        projectId: (env.FIREBASE_PROJECT_ID || '').trim(),
-        storageBucket: (env.FIREBASE_STORAGE_BUCKET || '').trim(),
-        messagingSenderId: (env.FIREBASE_MESSAGING_SENDER_ID || '').trim(),
-        appId: (env.FIREBASE_APP_ID || '').trim(),
-        measurementId: (env.FIREBASE_MEASUREMENT_ID || '').trim(),
+        apiKey: (env.FIREBASE_API_KEY || 'AIzaSyCUWk2tg8UJQMv3EwY8Lh6xaadYFUo_x2c').trim(),
+        authDomain: (env.FIREBASE_AUTH_DOMAIN || 'voice4u-96bc5.firebaseapp.com').trim(),
+        projectId: (env.FIREBASE_PROJECT_ID || 'voice4u-96bc5').trim(),
+        storageBucket: (env.FIREBASE_STORAGE_BUCKET || 'voice4u-96bc5.firebasestorage.app').trim(),
+        messagingSenderId: (env.FIREBASE_MESSAGING_SENDER_ID || '585040500995').trim(),
+        appId: (env.FIREBASE_APP_ID || '1:585040500995:web:c2e7829a5848d43d137136').trim(),
+        measurementId: (env.FIREBASE_MEASUREMENT_ID || 'G-D0RF0CDKEN').trim(),
         databaseId: (env.FIREBASE_DATABASE_ID || '(default)').trim(),
       };
       const configured = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId);

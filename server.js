@@ -851,16 +851,16 @@ async function callEngineB(modelId, apiKey, payload, profileName) {
 async function handleApi(req, res, parsedUrl) {
   const { pathname, searchParams } = parsedUrl;
 
-  // GET /api/firebase-config — serves Firebase Web App config from backend env
+  // GET /api/firebase-config — serves Firebase Web App config from backend env (with project default fallback)
   if (pathname === '/api/firebase-config' && req.method === 'GET') {
     const cfg = {
-      apiKey: (process.env.FIREBASE_API_KEY || '').trim(),
-      authDomain: (process.env.FIREBASE_AUTH_DOMAIN || '').trim(),
-      projectId: (process.env.FIREBASE_PROJECT_ID || '').trim(),
-      storageBucket: (process.env.FIREBASE_STORAGE_BUCKET || '').trim(),
-      messagingSenderId: (process.env.FIREBASE_MESSAGING_SENDER_ID || '').trim(),
-      appId: (process.env.FIREBASE_APP_ID || '').trim(),
-      measurementId: (process.env.FIREBASE_MEASUREMENT_ID || '').trim(),
+      apiKey: (process.env.FIREBASE_API_KEY || 'AIzaSyCUWk2tg8UJQMv3EwY8Lh6xaadYFUo_x2c').trim(),
+      authDomain: (process.env.FIREBASE_AUTH_DOMAIN || 'voice4u-96bc5.firebaseapp.com').trim(),
+      projectId: (process.env.FIREBASE_PROJECT_ID || 'voice4u-96bc5').trim(),
+      storageBucket: (process.env.FIREBASE_STORAGE_BUCKET || 'voice4u-96bc5.firebasestorage.app').trim(),
+      messagingSenderId: (process.env.FIREBASE_MESSAGING_SENDER_ID || '585040500995').trim(),
+      appId: (process.env.FIREBASE_APP_ID || '1:585040500995:web:c2e7829a5848d43d137136').trim(),
+      measurementId: (process.env.FIREBASE_MEASUREMENT_ID || 'G-D0RF0CDKEN').trim(),
       databaseId: (process.env.FIREBASE_DATABASE_ID || '(default)').trim(),
     };
     const configured = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId);
