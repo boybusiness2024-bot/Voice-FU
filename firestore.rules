@@ -19,8 +19,23 @@ rules_version = '2';
 //   - birthday: string (optional, empty string or YYYY-MM-DD, <= 16 chars)
 //   - plan: string (optional, enum: ['free', 'pro']; client may only set 'free',
 //           protected from client self-escalation to 'pro')
+//   - memberId: string (optional, immutable once set, format ^VF-[A-Z0-9]{4}-[A-Z0-9]{4}$, 12 chars)
 //   - createdAt: timestamp (required, immutable, == request.time on create)
 //   - lastLoginAt: timestamp (required, == request.time on create, <= request.time on update)
+//   - updatedAt: timestamp (required, == request.time on create & update)
+//
+// Collection: members
+// Document ID: {memberId} (format ^VF-[A-Z0-9]{4}-[A-Z0-9]{4}$, 12 chars)
+// Access: Owner read, create, update; no client delete (permanent member records).
+// Fields:
+//   - memberId: string (required, immutable, must equal document ID {memberId}, 12 chars)
+//   - uid: string (required, immutable, must equal request.auth.uid, 1..128 chars)
+//   - email: string (required, immutable, empty string or valid email, <= 254 chars)
+//   - displayName: string (required, 1..120 chars)
+//   - birthday: string (optional, empty string or YYYY-MM-DD, <= 16 chars)
+//   - plan: string (required, immutable on update, enum: ['free', 'pro']; must be 'free' on create)
+//   - proPriceMMK: number (optional, == 4000)
+//   - createdAt: timestamp (required, immutable, == request.time on create)
 //   - updatedAt: timestamp (required, == request.time on create & update)
 //
 // Collection: users/{uid}/history
@@ -65,6 +80,10 @@ service cloud.firestore {
 
     function isOwner(uid) {
       return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.uid == request.auth.uid;
     }
 
     function hasRequiredFields(fields) {
@@ -132,6 +151,26 @@ service cloud.firestore {
         (!('plan' in resource.data) && request.resource.data.plan == 'free');
     }
 
+    function isValidMemberId(val) {
+      return val is string &&
+        val.size() == 12 &&
+        val.matches("^VF-[A-Z0-9]{4}-[A-Z0-9]{4}$");
+    }
+
+    function isValidOptionalMemberId(data) {
+      return !('memberId' in data) || isValidMemberId(data.memberId);
+    }
+
+    function isMemberIdSafeOnUpdate() {
+      return !('memberId' in resource.data) ||
+        areImmutableFieldsUnchanged(['memberId']);
+    }
+
+    function isValidOptionalProPriceMMK(data) {
+      return !('proPriceMMK' in data) ||
+        (data.proPriceMMK is number && data.proPriceMMK == 4000);
+    }
+
     function isValidOptionalMap(data, field, maxKeys) {
       return !(field in data) ||
         (data[field] is map && data[field].size() <= maxKeys);
@@ -149,6 +188,7 @@ service cloud.firestore {
         'provider',
         'birthday',
         'plan',
+        'memberId',
         'createdAt',
         'lastLoginAt',
         'updatedAt'
@@ -170,8 +210,45 @@ service cloud.firestore {
         isStringInRange(data.provider, 1, 40) &&
         isValidOptionalBirthday(data) &&
         isValidOptionalPlan(data) &&
+        isValidOptionalMemberId(data) &&
         data.createdAt is timestamp &&
         data.lastLoginAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemberRecord(data, memberId) {
+      let allowed = [
+        'memberId',
+        'uid',
+        'email',
+        'displayName',
+        'birthday',
+        'plan',
+        'proPriceMMK',
+        'createdAt',
+        'updatedAt'
+      ];
+      let required = [
+        'memberId',
+        'uid',
+        'email',
+        'displayName',
+        'plan',
+        'createdAt',
+        'updatedAt'
+      ];
+      return isValidMemberId(memberId) &&
+        hasOnlyAllowedFields(allowed) &&
+        hasRequiredFields(required) &&
+        isValidMemberId(data.memberId) &&
+        data.memberId == memberId &&
+        isStringInRange(data.uid, 1, 128) &&
+        (data.email == '' || isValidEmail(data.email)) &&
+        isStringInRange(data.displayName, 1, 120) &&
+        isValidOptionalBirthday(data) &&
+        data.plan is string && data.plan in ['free', 'pro'] &&
+        isValidOptionalProPriceMMK(data) &&
+        data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
 
@@ -246,6 +323,7 @@ service cloud.firestore {
         isValidUserProfile(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt']) &&
         isPlanSafeOnUpdate() &&
+        isMemberIdSafeOnUpdate() &&
         request.resource.data.lastLoginAt <= request.time &&
         request.resource.data.updatedAt == request.time;
       allow delete: if false;
@@ -273,6 +351,22 @@ service cloud.firestore {
           request.resource.data.updatedAt == request.time;
         allow delete: if isOwner(uid);
       }
+    }
+
+    // Permanent member records keyed by Member ID (contains PII: strictly owner-only)
+    match /members/{memberId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() &&
+        isValidMemberRecord(request.resource.data, memberId) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.plan == 'free' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isDocOwner() &&
+        isValidMemberRecord(request.resource.data, memberId) &&
+        areImmutableFieldsUnchanged(['memberId', 'uid', 'email', 'plan', 'createdAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
     }
 
     // Default deny all other paths

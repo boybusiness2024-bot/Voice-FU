@@ -1711,7 +1711,7 @@
     $('profileEmailDisplay').textContent = currentUser.email || '';
     $('profileNameInput').value = displayName;
     $('profileBirthdayInput').value = birthday;
-    $('ccMemberId').textContent = formatMemberId(currentUser.uid);
+    $('ccMemberId').textContent = currentUserProfile?.memberId || formatMemberId(currentUser.uid);
 
     applyAvatarToUI(displayName, draftPhotoURL);
     updateProfilePlanAndCard();
@@ -1724,6 +1724,13 @@
 
   $('openProfileBtn').addEventListener('click', openProfileModal);
   $('closeProfileBtn').addEventListener('click', closeProfileModal);
+  $('copyMemberIdBtn').addEventListener('click', async () => {
+    const mid = $('ccMemberId').textContent.trim();
+    if (!mid) return;
+    await navigator.clipboard.writeText(mid);
+    showProfileAlert(`Member ID (${mid}) ကို Copy ကူးပြီးပါပြီ။`, 'success');
+    setTimeout(hideProfileAlert, 2500);
+  });
   $('profileModal').addEventListener('click', (e) => {
     if (e.target === $('profileModal')) closeProfileModal();
   });

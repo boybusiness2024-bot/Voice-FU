@@ -91,6 +91,43 @@ function requireFirebase() {
   }
 }
 
+function generatePermanentMemberId(uid) {
+  const clean = String(uid || '00000000')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 8)
+    .padEnd(8, '0');
+  return `VF-${clean.slice(0, 4)}-${clean.slice(4, 8)}`;
+}
+
+async function syncMemberDirectoryRecord(uid, memberId, { email, displayName, birthday, plan }) {
+  if (!db || !uid || !memberId) return;
+  try {
+    const memberRef = doc(db, 'members', memberId);
+    const memberSnap = await getDoc(memberRef);
+    const basePayload = {
+      memberId,
+      uid,
+      email: (email || '').slice(0, 254),
+      displayName: (displayName || 'User').slice(0, 120),
+      birthday: (birthday || '').slice(0, 16),
+      proPriceMMK: 4000,
+      updatedAt: serverTimestamp(),
+    };
+    if (!memberSnap.exists()) {
+      basePayload.plan = 'free';
+      basePayload.createdAt = serverTimestamp();
+    } else if (memberSnap.data()?.plan) {
+      basePayload.plan = memberSnap.data().plan;
+    } else {
+      basePayload.plan = plan === 'pro' ? 'pro' : 'free';
+    }
+    await setDoc(memberRef, basePayload, { merge: true });
+  } catch {
+    // Non-fatal
+  }
+}
+
 async function syncUserProfile(user) {
   if (!db || !user) return null;
   try {
@@ -98,12 +135,20 @@ async function syncUserProfile(user) {
     const snap = await getDoc(ref);
     const provider = user.providerData?.[0]?.providerId || 'password';
     const existing = snap.exists() ? snap.data() : null;
+
+    // Permanent Member ID: once assigned in Firestore, it NEVER changes for this account
+    const memberId = existing?.memberId || generatePermanentMemberId(user.uid);
+    const displayName = (existing?.displayName || user.displayName || user.email?.split('@')[0] || 'User').slice(0, 120);
+    const email = (user.email || '').slice(0, 254);
+    const birthday = existing?.birthday || '';
+
     const payload = {
-      displayName: (existing?.displayName || user.displayName || user.email?.split('@')[0] || 'User').slice(0, 120),
-      email: (user.email || '').slice(0, 254),
+      memberId,
+      displayName,
+      email,
       photoURL: (existing?.photoURL || user.photoURL || '').slice(0, 80000),
       provider: provider.slice(0, 40),
-      birthday: existing?.birthday || '',
+      birthday,
       lastLoginAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -112,6 +157,15 @@ async function syncUserProfile(user) {
       payload.createdAt = serverTimestamp();
     }
     await setDoc(ref, payload, { merge: true });
+
+    // Also store/sync in top-level `members/{memberId}` collection for future Pro activation lookup
+    await syncMemberDirectoryRecord(user.uid, memberId, {
+      email,
+      displayName,
+      birthday,
+      plan: existing?.plan || 'free',
+    });
+
     return { ...existing, ...payload };
   } catch {
     return null;
@@ -216,9 +270,14 @@ window.VoiceFUAuth = {
     }
 
     const ref = doc(db, 'users', uid);
+    const snap = await getDoc(ref);
+    const existing = snap.exists() ? snap.data() : null;
+    const memberId = existing?.memberId || generatePermanentMemberId(uid);
+
     await setDoc(
       ref,
       {
+        memberId,
         displayName: cleanName,
         birthday: cleanBirthday,
         photoURL: cleanPhoto,
@@ -226,7 +285,16 @@ window.VoiceFUAuth = {
       },
       { merge: true }
     );
-    return { displayName: cleanName, birthday: cleanBirthday, photoURL: cleanPhoto };
+
+    // Keep `members/{memberId}` directory synced with latest displayName & birthday
+    await syncMemberDirectoryRecord(uid, memberId, {
+      email: existing?.email || user?.email || '',
+      displayName: cleanName,
+      birthday: cleanBirthday,
+      plan: existing?.plan || 'free',
+    });
+
+    return { memberId, displayName: cleanName, birthday: cleanBirthday, photoURL: cleanPhoto };
   },
 
   // ==================== FIRESTORE HISTORY ====================
