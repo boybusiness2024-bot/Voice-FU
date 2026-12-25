@@ -1,0 +1,1327 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // State
+  let profiles = [];
+  let activeProfileId = 'jarvis-1.1';
+  let allVoices = [];
+  let filteredVoices = [];
+  let selectedGender = 'all';
+  let selectedAge = 'all';
+  let historyItems = [];
+  let sttAudioBlob = null;
+  let sttAudioFilename = 'recording.webm';
+  let sttAudioUrl = null;
+  let mediaRecorder = null;
+  let recordingChunks = [];
+  let recordingStream = null;
+  let recordInterval = null;
+  let recordSeconds = 0;
+  let micAnimFrame = null;
+  let micAudioCtx = null;
+
+  const SAMPLES = {
+    my: 'မင်္ဂလာပါ။ Voice FU မှ ကြိုဆိုပါတယ်။ Jarlab Flash AI မော်ဒယ်များဖြင့် အသက်အရွယ်မျိုးစုံ၊ ခံစားချက်မျိုးစုံ နှင့် ဘာသာစကားစုံ အသံထွက်ဖတ်ပေးနိုင်ပါတယ်။',
+    en: 'Welcome to Voice FU! Powered by Jarlab Flash, choose any voice age, gender, emotion, and language to generate lifelike speech.',
+    jp: 'Voice FUへようこそ！Jarlab Flashの最新モデルで、自然な音声と感情表現をお楽しみください。',
+  };
+
+  const GENDER_LABELS = {
+    male: 'ယောက်ျားလေး',
+    female: 'မိန်းကလေး',
+    other: 'အခြား',
+  };
+
+  const AGE_LABELS = {
+    child: 'ကလေးလေး',
+    young: 'လူငယ်',
+    adult: 'လူလတ်ပိုင်း',
+    elderly: 'အဘိုးကြီး / အဘွားကြီး',
+  };
+
+  const EMOTION_PRESETS = {
+    neutral: { stability: 0.55, style: 0.0, speed: 1.0 },
+    happy: { stability: 0.4, style: 0.45, speed: 1.05 },
+    sad: { stability: 0.35, style: 0.4, speed: 0.9 },
+    angry: { stability: 0.3, style: 0.65, speed: 1.08 },
+    excited: { stability: 0.3, style: 0.7, speed: 1.1 },
+    calm: { stability: 0.75, style: 0.15, speed: 0.92 },
+    whisper: { stability: 0.6, style: 0.3, speed: 0.9 },
+    storytelling: { stability: 0.45, style: 0.55, speed: 0.96 },
+    news: { stability: 0.7, style: 0.2, speed: 1.02 },
+  };
+
+  function getActiveProfile() {
+    return profiles.find((p) => p.id === activeProfileId) || profiles[0] || null;
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  // Alerts
+  function showAlert(message, type = 'error') {
+    const banner = $('alertBanner');
+    $('alertMessage').textContent = message;
+    banner.classList.remove('hidden', 'alert-success');
+    if (type === 'success') banner.classList.add('alert-success');
+  }
+
+  function hideAlert() {
+    $('alertBanner').classList.add('hidden');
+  }
+
+  $('alertClose').addEventListener('click', hideAlert);
+
+  // Status indicator
+  function setStatus(state, text) {
+    const badge = $('statusBadge');
+    badge.classList.remove('status-loading', 'status-ok', 'status-err');
+    badge.classList.add(`status-${state}`);
+    $('statusText').textContent = text;
+  }
+
+  // Tabs
+  function switchTab(mode) {
+    const isTts = mode === 'tts';
+    $('tabTts').classList.toggle('active', isTts);
+    $('tabTts').setAttribute('aria-selected', String(isTts));
+    $('tabStt').classList.toggle('active', !isTts);
+    $('tabStt').setAttribute('aria-selected', String(!isTts));
+    $('panelTts').classList.toggle('active', isTts);
+    $('panelStt').classList.toggle('active', !isTts);
+  }
+
+  $('tabTts').addEventListener('click', () => switchTab('tts'));
+  $('tabStt').addEventListener('click', () => switchTab('stt'));
+
+  // ==================== JARVIS FLASH MODELS ====================
+  async function loadProfiles() {
+    try {
+      const res = await fetch('/api/models');
+      const data = await res.json();
+      profiles = data.profiles || [];
+      if (!profiles.length) {
+        throw new Error('Jarlab Flash မော်ဒယ်များ မတွေ့ပါ။');
+      }
+      if (!profiles.some((p) => p.id === activeProfileId)) {
+        activeProfileId = profiles[0].id;
+      }
+      renderProfileCards();
+      applyActiveProfile();
+    } catch (err) {
+      setStatus('err', 'ချိတ်ဆက်မှု မအောင်မြင်ပါ');
+      showAlert(`မော်ဒယ်များ ခေါ်ယူ၍ မရပါ: ${err.message}`);
+    }
+  }
+
+  function renderProfileCards() {
+    const container = $('profileCards');
+    container.innerHTML = '';
+
+    for (const p of profiles) {
+      const isActive = p.id === activeProfileId;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `profile-card${isActive ? ' active' : ''}`;
+      card.innerHTML = `
+        <div class="profile-card-top">
+          <div>
+            <div class="profile-sub-badge">${escapeHtml(p.badge || 'Jarlab Flash')}</div>
+            <div class="profile-name">${escapeHtml(p.name)}</div>
+          </div>
+          <span class="profile-pill">${isActive ? 'ရွေးချယ်ထားသည်' : 'ရွေးမည်'}</span>
+        </div>
+        <p class="profile-desc">${escapeHtml(p.description || '')}</p>
+      `;
+      card.addEventListener('click', () => {
+        if (activeProfileId !== p.id) {
+          activeProfileId = p.id;
+          renderProfileCards();
+          applyActiveProfile();
+        }
+      });
+      container.appendChild(card);
+    }
+  }
+
+  function applyActiveProfile() {
+    const profile = getActiveProfile();
+    if (!profile) return;
+
+    // Populate TTS Modes
+    const ttsSelect = $('ttsModeSelect');
+    ttsSelect.innerHTML = '';
+    for (const m of profile.ttsModes || []) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.label;
+      ttsSelect.appendChild(opt);
+    }
+
+    // Populate STT Modes
+    const sttSelect = $('sttModeSelect');
+    sttSelect.innerHTML = '';
+    for (const m of profile.sttModes || []) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.label;
+      sttSelect.appendChild(opt);
+    }
+
+    $('fineTuneSliders').classList.toggle('hidden', !profile.supportsSliders);
+    loadVoices();
+  }
+
+  // ==================== VOICES, GENDER, AGE & EMOTION ====================
+  async function loadVoices() {
+    const profile = getActiveProfile();
+    if (!profile) return;
+
+    setStatus('loading', `${profile.name} ချိတ်ဆက်နေသည်...`);
+    hideAlert();
+    const select = $('voiceSelect');
+    select.innerHTML = '<option value="">အသံများ ခေါ်ယူနေသည်...</option>';
+    $('previewVoiceBtn').disabled = true;
+
+    try {
+      const res = await fetch(`/api/voices?profile=${encodeURIComponent(profile.id)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+
+      allVoices = data.voices || [];
+      if (!allVoices.length) {
+        select.innerHTML = '<option value="">အသံများ မတွေ့ပါ</option>';
+        setStatus('err', 'အသံစာရင်း မတွေ့ပါ');
+        return;
+      }
+
+      applyVoiceFilters();
+      setStatus('ok', `${profile.name} • အသင့်ဖြစ်ပြီ`);
+    } catch (err) {
+      select.innerHTML = '<option value="">ချိတ်ဆက်မှု မအောင်မြင်ပါ</option>';
+      setStatus('err', 'ချိတ်ဆက်မှု မအောင်မြင်ပါ');
+      showAlert(`${profile.name} အသံစာရင်း ခေါ်ယူ၍ မရပါ: ${err.message}`);
+    }
+  }
+
+  function applyVoiceFilters() {
+    const select = $('voiceSelect');
+    let matches = allVoices.filter((v) => {
+      const gOk = selectedGender === 'all' || v.gender === selectedGender;
+      const aOk = selectedAge === 'all' || v.age === selectedAge;
+      return gOk && aOk;
+    });
+
+    // If strict filter has 0 matches (e.g. Jarvis 1.0 may not have child voices), relax age first then fallback to all
+    let fallbackNote = '';
+    if (!matches.length && selectedGender !== 'all') {
+      matches = allVoices.filter((v) => v.gender === selectedGender);
+      if (matches.length) {
+        fallbackNote = ' (အနီးစပ်ဆုံး အသံများ)';
+      }
+    }
+    if (!matches.length) {
+      matches = allVoices;
+      fallbackNote = ' (ရရှိနိုင်သော အသံအားလုံး)';
+    }
+
+    filteredVoices = matches;
+    select.innerHTML = '';
+
+    const voiceLabel = document.querySelector('label[for="voiceSelect"]');
+    if (voiceLabel) {
+      voiceLabel.textContent = `အသံ ရွေးချယ်ပါ (Voice — ${filteredVoices.length} မျိုး)`;
+    }
+
+    for (const v of filteredVoices) {
+      const opt = document.createElement('option');
+      opt.value = v.voice_id;
+      const gLabel = GENDER_LABELS[v.gender] || '';
+      const aLabel = AGE_LABELS[v.age] || '';
+      const suffix = v.name.includes('(') ? '' : (gLabel || aLabel ? ` (${[gLabel, aLabel].filter(Boolean).join(' • ')})` : '');
+      opt.textContent = `${v.name}${suffix}${fallbackNote}`;
+      select.appendChild(opt);
+    }
+
+    updateVoiceMeta();
+  }
+
+  function updateVoiceMeta() {
+    const voiceId = $('voiceSelect').value;
+    const voice = filteredVoices.find((v) => v.voice_id === voiceId) || allVoices.find((v) => v.voice_id === voiceId);
+    const meta = $('voiceMeta');
+    meta.innerHTML = '';
+    $('previewVoiceBtn').disabled = !(voice && voice.preview_url);
+
+    if (!voice) return;
+    const tags = [
+      GENDER_LABELS[voice.gender],
+      AGE_LABELS[voice.age],
+      voice.labels?.accent,
+      voice.labels?.style,
+    ].filter(Boolean);
+
+    const uniqueTags = [...new Set(tags)];
+    for (const t of uniqueTags) {
+      const span = document.createElement('span');
+      span.className = 'meta-tag';
+      span.textContent = t;
+      meta.appendChild(span);
+    }
+  }
+
+  // Gender filter clicks
+  $('genderFilterGroup').querySelectorAll('.filter-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedGender = btn.dataset.gender;
+      $('genderFilterGroup').querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyVoiceFilters();
+    });
+  });
+
+  // Age filter clicks
+  $('ageFilterGroup').querySelectorAll('.filter-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedAge = btn.dataset.age;
+      $('ageFilterGroup').querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyVoiceFilters();
+    });
+  });
+
+  // Emotion change updates sliders smoothly for Jarvis 1.0 as well
+  $('emotionSelect').addEventListener('change', () => {
+    const preset = EMOTION_PRESETS[$('emotionSelect').value] || EMOTION_PRESETS.neutral;
+    $('stabilitySlider').value = String(preset.stability);
+    $('stabilityValue').textContent = preset.stability.toFixed(2);
+    $('styleSlider').value = String(preset.style);
+    $('styleValue').textContent = preset.style.toFixed(2);
+    $('speedSlider').value = String(preset.speed);
+    $('speedValue').textContent = `${preset.speed.toFixed(2)}x`;
+  });
+
+  $('voiceSelect').addEventListener('change', updateVoiceMeta);
+  $('refreshVoicesBtn').addEventListener('click', loadVoices);
+
+  $('previewVoiceBtn').addEventListener('click', () => {
+    const voice = allVoices.find((v) => v.voice_id === $('voiceSelect').value);
+    if (!voice?.preview_url) return;
+    const audio = $('voicePreviewAudio');
+    audio.src = voice.preview_url;
+    audio.play().catch(() => {});
+  });
+
+  // Sliders
+  const bindSlider = (sliderId, valId, fmt, onChange) => {
+    const el = $(sliderId);
+    const out = $(valId);
+    el.addEventListener('input', () => {
+      const n = Number(el.value);
+      out.textContent = fmt(n);
+      if (onChange) onChange(n);
+    });
+  };
+  bindSlider('speedSlider', 'speedValue', (n) => `${n.toFixed(2)}x`, () => {
+    syncSpeedPresetPills();
+    applyLiveAudioEffects();
+  });
+  bindSlider('bassSlider', 'bassValue', (n) => `${n > 0 ? '+' : ''}${n} dB`, applyLiveAudioEffects);
+  bindSlider('trebleSlider', 'trebleValue', (n) => `${n > 0 ? '+' : ''}${n} dB`, applyLiveAudioEffects);
+  bindSlider('echoSlider', 'echoValue', (n) => `${n}%`, applyLiveAudioEffects);
+  bindSlider('reverbSlider', 'reverbValue', (n) => `${n}%`, applyLiveAudioEffects);
+  bindSlider('stabilitySlider', 'stabilityValue', (n) => n.toFixed(2));
+  bindSlider('similaritySlider', 'similarityValue', (n) => n.toFixed(2));
+  bindSlider('styleSlider', 'styleValue', (n) => n.toFixed(2));
+
+  // Speed Preset Pills
+  function syncSpeedPresetPills() {
+    const val = Number($('speedSlider').value);
+    $('speedPresetGroup').querySelectorAll('.filter-pill').forEach((b) => {
+      b.classList.toggle('active', Math.abs(Number(b.dataset.speed) - val) < 0.01);
+    });
+  }
+
+  $('speedPresetGroup').querySelectorAll('.filter-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const spd = Number(btn.dataset.speed);
+      $('speedSlider').value = String(spd);
+      $('speedValue').textContent = `${spd.toFixed(2)}x`;
+      syncSpeedPresetPills();
+      applyLiveAudioEffects();
+    });
+  });
+
+  // Audio Effect Presets
+  const EFFECT_PRESETS = {
+    none: { bass: 0, treble: 0, echo: 0, reverb: 0, speed: 1.0, preservePitch: true, radio: false, robot: false },
+    studio: { bass: 4, treble: 5, echo: 0, reverb: 10, speed: 1.0, preservePitch: true, radio: false, robot: false },
+    echo: { bass: 1, treble: 2, echo: 50, reverb: 15, speed: 1.0, preservePitch: true, radio: false, robot: false },
+    reverb: { bass: 2, treble: 2, echo: 15, reverb: 60, speed: 1.0, preservePitch: true, radio: false, robot: false },
+    radio: { bass: -8, treble: 6, echo: 0, reverb: 5, speed: 1.0, preservePitch: true, radio: true, robot: false },
+    deep: { bass: 10, treble: -4, echo: 10, reverb: 20, speed: 0.85, preservePitch: false, radio: false, robot: false },
+    robot: { bass: 2, treble: 6, echo: 25, reverb: 15, speed: 1.0, preservePitch: true, radio: false, robot: true },
+    chipmunk: { bass: -4, treble: 6, echo: 0, reverb: 5, speed: 1.35, preservePitch: false, radio: false, robot: false },
+  };
+
+  function getCurrentEffectsState() {
+    const presetKey = $('effectPresetSelect').value || 'none';
+    const base = EFFECT_PRESETS[presetKey] || EFFECT_PRESETS.none;
+    return {
+      preset: presetKey,
+      speed: Number($('speedSlider').value) || 1.0,
+      bass: Number($('bassSlider').value) || 0,
+      treble: Number($('trebleSlider').value) || 0,
+      echo: (Number($('echoSlider').value) || 0) / 100,
+      reverb: (Number($('reverbSlider').value) || 0) / 100,
+      preservePitch: base.preservePitch,
+      radio: base.radio,
+      robot: base.robot,
+    };
+  }
+
+  function hasActiveEffects(fx) {
+    return (
+      Math.abs(fx.speed - 1.0) > 0.01 ||
+      fx.bass !== 0 ||
+      fx.treble !== 0 ||
+      fx.echo > 0 ||
+      fx.reverb > 0 ||
+      fx.radio ||
+      fx.robot
+    );
+  }
+
+  $('effectPresetSelect').addEventListener('change', () => {
+    const p = EFFECT_PRESETS[$('effectPresetSelect').value] || EFFECT_PRESETS.none;
+    $('bassSlider').value = String(p.bass);
+    $('bassValue').textContent = `${p.bass > 0 ? '+' : ''}${p.bass} dB`;
+    $('trebleSlider').value = String(p.treble);
+    $('trebleValue').textContent = `${p.treble > 0 ? '+' : ''}${p.treble} dB`;
+    $('echoSlider').value = String(p.echo);
+    $('echoValue').textContent = `${p.echo}%`;
+    $('reverbSlider').value = String(p.reverb);
+    $('reverbValue').textContent = `${p.reverb}%`;
+    $('speedSlider').value = String(p.speed);
+    $('speedValue').textContent = `${p.speed.toFixed(2)}x`;
+    syncSpeedPresetPills();
+    applyLiveAudioEffects();
+  });
+
+  $('resetEffectsBtn').addEventListener('click', () => {
+    $('effectPresetSelect').value = 'none';
+    $('effectPresetSelect').dispatchEvent(new Event('change'));
+  });
+
+  // Textarea helpers
+  function updateCharCount() {
+    const len = $('ttsText').value.length;
+    $('charCount').textContent = `${len.toLocaleString()} / 5,000 စာလုံး`;
+  }
+  $('ttsText').addEventListener('input', updateCharCount);
+
+  document.querySelectorAll('[data-sample]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $('ttsText').value = SAMPLES[btn.dataset.sample] || '';
+      updateCharCount();
+      $('ttsText').focus();
+    });
+  });
+
+  $('clearTtsBtn').addEventListener('click', () => {
+    $('ttsText').value = '';
+    updateCharCount();
+  });
+
+  // Waveform visualizer
+  function drawStaticBars(canvas) {
+    const ctx = canvas.getContext('2d');
+    const w = (canvas.width = canvas.clientWidth || 600);
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const bars = 48;
+    const gap = w / bars;
+    for (let i = 0; i < bars; i++) {
+      const amp = 8 + Math.sin(i * 0.45) * 14 + Math.cos(i * 0.9) * 10;
+      const barH = Math.max(6, Math.abs(amp));
+      ctx.fillStyle = 'rgba(99, 102, 241, 0.55)';
+      ctx.fillRect(i * gap + 2, (h - barH) / 2, Math.max(2, gap - 4), barH);
+    }
+  }
+
+  // ==================== WEB AUDIO EFFECTS GRAPH + WAV EXPORT ====================
+  let ttsAudioCtx = null;
+  let ttsAnalyser = null;
+  let ttsSourceConnected = false;
+  let fxNodes = null;
+  let currentAudioBlob = null;
+  let currentAudioExt = 'wav';
+
+  function createImpulseResponse(ctx, duration = 1.8, decay = 2.4) {
+    const rate = ctx.sampleRate;
+    const len = Math.floor(rate * duration);
+    const buf = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+      }
+    }
+    return buf;
+  }
+
+  function buildEffectsChain(ctx, sourceNode, destinationNode, fx) {
+    const bass = ctx.createBiquadFilter();
+    bass.type = 'lowshelf';
+    bass.frequency.value = 220;
+    bass.gain.value = fx.bass;
+
+    const treble = ctx.createBiquadFilter();
+    treble.type = 'highshelf';
+    treble.frequency.value = 3200;
+    treble.gain.value = fx.treble;
+
+    // Radio bandpass filter (bypassed when fx.radio is false via dry/wet)
+    const radioBand = ctx.createBiquadFilter();
+    radioBand.type = 'bandpass';
+    radioBand.frequency.value = 1400;
+    radioBand.Q.value = 1.8;
+
+    const radioDry = ctx.createGain();
+    const radioWet = ctx.createGain();
+    radioDry.gain.value = fx.radio ? 0 : 1;
+    radioWet.gain.value = fx.radio ? 1.5 : 0;
+
+    // Robot short metallic comb delay
+    const robotDelay = ctx.createDelay(0.1);
+    robotDelay.delayTime.value = 0.018;
+    const robotFeedback = ctx.createGain();
+    robotFeedback.gain.value = fx.robot ? 0.65 : 0;
+    const robotWet = ctx.createGain();
+    robotWet.gain.value = fx.robot ? 0.65 : 0;
+
+    // Echo delay
+    const echoDelay = ctx.createDelay(1.0);
+    echoDelay.delayTime.value = 0.28;
+    const echoFeedback = ctx.createGain();
+    echoFeedback.gain.value = Math.min(0.65, fx.echo * 0.7);
+    const echoWet = ctx.createGain();
+    echoWet.gain.value = fx.echo * 0.75;
+
+    // Reverb convolver
+    const convolver = ctx.createConvolver();
+    convolver.buffer = createImpulseResponse(ctx, 1.8, 2.5);
+    const reverbWet = ctx.createGain();
+    reverbWet.gain.value = fx.reverb * 0.85;
+
+    const postEq = ctx.createGain();
+    const master = ctx.createGain();
+
+    // Wire EQ -> Radio/Dry -> postEq
+    sourceNode.connect(bass);
+    bass.connect(treble);
+    treble.connect(radioDry);
+    treble.connect(radioBand);
+    radioBand.connect(radioWet);
+    radioDry.connect(postEq);
+    radioWet.connect(postEq);
+
+    // Dry path
+    postEq.connect(master);
+
+    // Robot comb path
+    postEq.connect(robotDelay);
+    robotDelay.connect(robotFeedback);
+    robotFeedback.connect(robotDelay);
+    robotDelay.connect(robotWet);
+    robotWet.connect(master);
+
+    // Echo path
+    postEq.connect(echoDelay);
+    echoDelay.connect(echoFeedback);
+    echoFeedback.connect(echoDelay);
+    echoDelay.connect(echoWet);
+    echoWet.connect(master);
+
+    // Reverb path
+    postEq.connect(convolver);
+    convolver.connect(reverbWet);
+    reverbWet.connect(master);
+
+    master.connect(destinationNode);
+
+    return { bass, treble, radioDry, radioWet, robotFeedback, robotWet, echoFeedback, echoWet, reverbWet };
+  }
+
+  function applyLiveAudioEffects() {
+    const fx = getCurrentEffectsState();
+    const audio = $('ttsAudio');
+    if (audio) {
+      audio.playbackRate = fx.speed;
+      if ('preservesPitch' in audio) audio.preservesPitch = fx.preservePitch;
+      else if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = fx.preservePitch;
+      else if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = fx.preservePitch;
+    }
+    if (fxNodes) {
+      fxNodes.bass.gain.value = fx.bass;
+      fxNodes.treble.gain.value = fx.treble;
+      fxNodes.radioDry.gain.value = fx.radio ? 0 : 1;
+      fxNodes.radioWet.gain.value = fx.radio ? 1.5 : 0;
+      fxNodes.robotFeedback.gain.value = fx.robot ? 0.65 : 0;
+      fxNodes.robotWet.gain.value = fx.robot ? 0.65 : 0;
+      fxNodes.echoFeedback.gain.value = Math.min(0.65, fx.echo * 0.7);
+      fxNodes.echoWet.gain.value = fx.echo * 0.75;
+      fxNodes.reverbWet.gain.value = fx.reverb * 0.85;
+    }
+    $('downloadTtsLabel').textContent = hasActiveEffects(fx)
+      ? 'Effect ပါ WAV ဒေါင်းလုဒ်'
+      : `${currentAudioExt.toUpperCase()} ဒေါင်းလုဒ်`;
+  }
+
+  function audioBufferToWavBlob(audioBuffer) {
+    const numCh = audioBuffer.numberOfChannels;
+    const sampleRate = audioBuffer.sampleRate;
+    const length = audioBuffer.length;
+    const bytesPerSample = 2;
+    const blockAlign = numCh * bytesPerSample;
+    const dataSize = length * blockAlign;
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+
+    const writeStr = (offset, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numCh, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * blockAlign, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataSize, true);
+
+    const channels = [];
+    for (let ch = 0; ch < numCh; ch++) channels.push(audioBuffer.getChannelData(ch));
+    let offset = 44;
+    for (let i = 0; i < length; i++) {
+      for (let ch = 0; ch < numCh; ch++) {
+        const sample = Math.max(-1, Math.min(1, channels[ch][i]));
+        view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+        offset += 2;
+      }
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  async function renderBlobWithEffects(blob, fx) {
+    const arrayBuf = await blob.arrayBuffer();
+    const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const decoded = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
+    decodeCtx.close().catch(() => {});
+
+    const tailSeconds = fx.reverb > 0 || fx.echo > 0 ? 1.5 : 0.1;
+    const outDuration = decoded.duration / fx.speed + tailSeconds;
+    const offline = new OfflineAudioContext(
+      decoded.numberOfChannels,
+      Math.ceil(outDuration * decoded.sampleRate),
+      decoded.sampleRate
+    );
+    const src = offline.createBufferSource();
+    src.buffer = decoded;
+    src.playbackRate.value = fx.speed;
+    buildEffectsChain(offline, src, offline.destination, fx);
+    src.start(0);
+    const rendered = await offline.startRendering();
+    return audioBufferToWavBlob(rendered);
+  }
+
+  function setupTtsVisualizer() {
+    const audio = $('ttsAudio');
+    const canvas = $('ttsVisualizer');
+    drawStaticBars(canvas);
+
+    audio.addEventListener('play', () => {
+      if (!ttsSourceConnected) {
+        try {
+          ttsAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = ttsAudioCtx.createMediaElementSource(audio);
+          ttsAnalyser = ttsAudioCtx.createAnalyser();
+          ttsAnalyser.fftSize = 128;
+          fxNodes = buildEffectsChain(ttsAudioCtx, src, ttsAnalyser, getCurrentEffectsState());
+          ttsAnalyser.connect(ttsAudioCtx.destination);
+          ttsSourceConnected = true;
+        } catch {
+          return;
+        }
+      }
+      if (ttsAudioCtx?.state === 'suspended') {
+        ttsAudioCtx.resume();
+      }
+      applyLiveAudioEffects();
+      renderTtsBars();
+    });
+  }
+
+  $('downloadTtsBtn').addEventListener('click', async () => {
+    if (!currentAudioBlob) return;
+    const fx = getCurrentEffectsState();
+    const btn = $('downloadTtsBtn');
+    btn.disabled = true;
+    try {
+      let outBlob = currentAudioBlob;
+      let ext = currentAudioExt;
+      if (hasActiveEffects(fx)) {
+        $('downloadTtsLabel').textContent = 'Effect ပြုပြင်နေသည်...';
+        outBlob = await renderBlobWithEffects(currentAudioBlob, fx);
+        ext = 'wav';
+      }
+      const dlUrl = URL.createObjectURL(outBlob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = `voice-fu-${Date.now()}.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+    } catch {
+      // Fallback to direct original blob download
+      const dlUrl = URL.createObjectURL(currentAudioBlob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = `voice-fu-${Date.now()}.${currentAudioExt}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+    } finally {
+      btn.disabled = false;
+      applyLiveAudioEffects();
+    }
+  });
+
+  function renderTtsBars() {
+    const audio = $('ttsAudio');
+    const canvas = $('ttsVisualizer');
+    if (!ttsAnalyser || audio.paused || audio.ended) return;
+
+    const ctx = canvas.getContext('2d');
+    const w = (canvas.width = canvas.clientWidth || 600);
+    const h = canvas.height;
+    const data = new Uint8Array(ttsAnalyser.frequencyBinCount);
+    ttsAnalyser.getByteFrequencyData(data);
+
+    ctx.clearRect(0, 0, w, h);
+    const bars = 48;
+    const step = w / bars;
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, '#6366f1');
+    grad.addColorStop(1, '#06b6d4');
+    ctx.fillStyle = grad;
+
+    for (let i = 0; i < bars; i++) {
+      const val = data[i % data.length] / 255;
+      const barH = Math.max(4, val * (h - 10));
+      ctx.fillRect(i * step + 2, (h - barH) / 2, Math.max(2, step - 4), barH);
+    }
+    requestAnimationFrame(renderTtsBars);
+  }
+
+  setupTtsVisualizer();
+
+  // ==================== 1% -> 100% PROGRESS CONTROLLER ====================
+  function createProgressController(prefix, stages) {
+    let timer = null;
+    let current = 0;
+
+    const setUI = (pct, label, activeStage, isDone = false) => {
+      current = pct;
+      $(`${prefix}ProgressPercent`).textContent = `${pct}%`;
+      $(`${prefix}ProgressFill`).style.width = `${pct}%`;
+      $(`${prefix}ProgressStep`).textContent = label;
+
+      const stageEls = $(`${prefix}ProgressStages`).querySelectorAll('.stage-dot');
+      stageEls.forEach((el) => {
+        const s = Number(el.dataset.stage);
+        el.classList.remove('active', 'done');
+        if (isDone || s < activeStage) {
+          el.classList.add('done');
+        } else if (s === activeStage) {
+          el.classList.add('active');
+        }
+      });
+    };
+
+    return {
+      start() {
+        clearInterval(timer);
+        $(`${prefix}ProgressBox`).classList.remove('hidden');
+        setUI(1, stages[0].label, 1, false);
+
+        timer = setInterval(() => {
+          let next = current;
+          if (current < 20) next = current + 4;
+          else if (current < 45) next = current + 3;
+          else if (current < 75) next = current + 2;
+          else if (current < 94) next = current + 1;
+          else return;
+
+          const stageObj =
+            next < 22 ? stages[0]
+              : next < 48 ? stages[1]
+                : next < 88 ? stages[2]
+                  : stages[3];
+          setUI(next, stageObj.label, stageObj.stage, false);
+        }, 260);
+      },
+      finish() {
+        clearInterval(timer);
+        setUI(100, stages[4].label, 4, true);
+        setTimeout(() => {
+          $(`${prefix}ProgressBox`).classList.add('hidden');
+        }, 1800);
+      },
+      fail() {
+        clearInterval(timer);
+        $(`${prefix}ProgressBox`).classList.add('hidden');
+      },
+    };
+  }
+
+  const ttsProgress = createProgressController('tts', [
+    { stage: 1, label: 'စာသား နှင့် ဘာသာစကား စစ်ဆေးနေသည်...' },
+    { stage: 2, label: 'ဘာသာပြန် နှင့် အသံနေအသံထား ပြင်ဆင်နေသည်...' },
+    { stage: 3, label: 'Jarlab Flash AI ဖြင့် အသံဖိုင် ဖန်တီးနေသည်...' },
+    { stage: 3, label: 'အသံဖိုင် အရည်အသွေး စစ်ဆေးနေသည်...' },
+    { stage: 4, label: 'အသံဖိုင် ဖန်တီးမှု ၁၀၀% ပြီးဆုံးပါပြီ! ✅' },
+  ]);
+
+  const sttProgress = createProgressController('stt', [
+    { stage: 1, label: 'အသံဖိုင်ကို Server သို့ ပေးပို့နေသည်...' },
+    { stage: 2, label: 'အသံလှိုင်းများကို နားထောင်စစ်ဆေးနေသည်...' },
+    { stage: 3, label: 'Jarlab Flash AI ဖြင့် စာသားအဖြစ် ပြောင်းနေသည်...' },
+    { stage: 3, label: 'စာသားရလဒ်ကို အချောသတ်နေသည်...' },
+    { stage: 4, label: 'စာသားပြောင်းလဲမှု ၁၀၀% ပြီးဆုံးပါပြီ! ✅' },
+  ]);
+
+  // Generate TTS
+  $('generateTtsBtn').addEventListener('click', async () => {
+    hideAlert();
+    const profile = getActiveProfile();
+    const text = $('ttsText').value.trim();
+    const voiceId = $('voiceSelect').value;
+
+    if (!text) {
+      showAlert('အသံပြောင်းရန် စာသား ရိုက်ထည့်ပေးပါ။');
+      return;
+    }
+    if (!voiceId) {
+      showAlert('အသံ (Voice) တစ်ခု ရွေးချယ်ပေးပါ။');
+      return;
+    }
+
+    const btn = $('generateTtsBtn');
+    btn.disabled = true;
+    $('ttsSpinner').classList.remove('hidden');
+    $('ttsBtnLabel').textContent = 'အသံဖန်တီးနေသည်...';
+    ttsProgress.start();
+
+    try {
+      const res = await fetch(`/api/tts?profile=${encodeURIComponent(profile.id)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profile: profile.id,
+          text,
+          voice_id: voiceId,
+          mode: $('ttsModeSelect').value,
+          emotion: $('emotionSelect').value,
+          language: $('ttsLanguageSelect').value,
+          gender: selectedGender,
+          age: selectedAge,
+          speed: Number($('speedSlider').value),
+          stability: Number($('stabilitySlider').value),
+          similarity_boost: Number($('similaritySlider').value),
+          style: Number($('styleSlider').value),
+        }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}`);
+      }
+
+      const contentType = res.headers.get('content-type') || 'audio/mpeg';
+      const wasTranslated = res.headers.get('x-was-translated') === 'true';
+      const rawSpoken = res.headers.get('x-spoken-text');
+      const spokenText = rawSpoken ? decodeURIComponent(rawSpoken) : text;
+      const ext = contentType.includes('wav') ? 'wav' : 'mp3';
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const voiceName = allVoices.find((v) => v.voice_id === voiceId)?.name || 'Voice';
+      const emotionText = $('emotionSelect').selectedOptions[0]?.textContent || '';
+
+      ttsProgress.finish();
+
+      const notice = $('spokenTextNotice');
+      if (wasTranslated && spokenText) {
+        notice.textContent = `ဘာသာပြန်၍ ဖတ်ပြသော စာသား: "${spokenText}"`;
+        notice.classList.remove('hidden');
+      } else {
+        notice.classList.add('hidden');
+      }
+
+      currentAudioBlob = blob;
+      currentAudioExt = ext;
+      $('ttsOutputCard').classList.remove('hidden');
+      const audio = $('ttsAudio');
+      audio.src = url;
+      applyLiveAudioEffects();
+      drawStaticBars($('ttsVisualizer'));
+      audio.play().catch(() => {});
+
+      addHistoryItem({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        text: wasTranslated ? `${text} → ${spokenText}` : text,
+        profileName: profile.name,
+        voiceName,
+        emotionText,
+        ext,
+        blob,
+        url,
+        time: new Date().toLocaleTimeString(),
+      });
+    } catch (err) {
+      ttsProgress.fail();
+      showAlert(`အသံဖန်တီးမှု မအောင်မြင်ပါ: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      $('ttsSpinner').classList.add('hidden');
+      $('ttsBtnLabel').textContent = 'အသံထွက်ဖတ်မယ်';
+    }
+  });
+
+  function renderHistory() {
+    $('historyCount').textContent = String(historyItems.length);
+    const clearAllBtn = $('clearAllHistoryBtn');
+    clearAllBtn.classList.toggle('hidden', historyItems.length === 0);
+
+    const list = $('historyList');
+    list.innerHTML = '';
+
+    if (!historyItems.length) {
+      list.innerHTML = '<p class="empty-state">အသံပြောင်းပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် ပေါ်လာပါမည်။</p>';
+      return;
+    }
+
+    for (const h of historyItems.slice(0, 20)) {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+
+      const info = document.createElement('div');
+      info.style.minWidth = '0';
+      info.style.flex = '1';
+
+      const txt = document.createElement('div');
+      txt.className = 'history-text';
+      txt.textContent = h.text;
+
+      const meta = document.createElement('div');
+      meta.className = 'history-meta';
+      meta.textContent = `${h.profileName} • ${h.voiceName} • ${h.time}`;
+
+      info.appendChild(txt);
+      info.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'history-actions';
+
+      const playBtn = document.createElement('button');
+      playBtn.className = 'btn btn-secondary btn-sm';
+      playBtn.type = 'button';
+      playBtn.textContent = '▶';
+      playBtn.title = 'နားထောင်ရန်';
+      playBtn.addEventListener('click', () => {
+        currentAudioBlob = h.blob;
+        currentAudioExt = h.ext;
+        $('ttsOutputCard').classList.remove('hidden');
+        $('ttsAudio').src = h.url;
+        applyLiveAudioEffects();
+        $('ttsAudio').play().catch(() => {});
+      });
+
+      const dl = document.createElement('a');
+      dl.className = 'btn btn-ghost btn-sm';
+      dl.href = h.url;
+      dl.download = `voice-fu-${Date.now()}.${h.ext}`;
+      dl.textContent = '↓';
+      dl.title = 'ဒေါင်းလုဒ်';
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-danger-ghost btn-sm';
+      delBtn.type = 'button';
+      delBtn.textContent = '🗑';
+      delBtn.title = 'ဖျက်ရန်';
+      delBtn.addEventListener('click', () => {
+        URL.revokeObjectURL(h.url);
+        historyItems = historyItems.filter((item) => item.id !== h.id);
+        renderHistory();
+      });
+
+      actions.appendChild(playBtn);
+      actions.appendChild(dl);
+      actions.appendChild(delBtn);
+
+      row.appendChild(info);
+      row.appendChild(actions);
+      list.appendChild(row);
+    }
+  }
+
+  function addHistoryItem(item) {
+    historyItems.unshift(item);
+    renderHistory();
+  }
+
+  $('clearAllHistoryBtn').addEventListener('click', () => {
+    for (const h of historyItems) {
+      URL.revokeObjectURL(h.url);
+    }
+    historyItems = [];
+    renderHistory();
+  });
+
+  // ==================== SPEECH TO TEXT ====================
+  function setSttAudio(blob, filename) {
+    if (sttAudioUrl) URL.revokeObjectURL(sttAudioUrl);
+    sttAudioBlob = blob;
+    sttAudioFilename = filename || 'audio.webm';
+    sttAudioUrl = URL.createObjectURL(blob);
+
+    $('sttFileName').textContent = `${sttAudioFilename} (${(blob.size / 1024).toFixed(1)} KB)`;
+    $('sttAudioPreview').src = sttAudioUrl;
+    $('sttPreviewBox').classList.remove('hidden');
+    $('transcribeBtn').disabled = false;
+  }
+
+  function clearSttAudio() {
+    if (sttAudioUrl) URL.revokeObjectURL(sttAudioUrl);
+    sttAudioBlob = null;
+    sttAudioUrl = null;
+    $('sttAudioPreview').src = '';
+    $('sttPreviewBox').classList.add('hidden');
+    $('audioFileInput').value = '';
+    $('transcribeBtn').disabled = true;
+  }
+
+  $('clearSttAudioBtn').addEventListener('click', clearSttAudio);
+
+  const dropZone = $('dropZone');
+  const fileInput = $('audioFileInput');
+
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) setSttAudio(file, file.name);
+  });
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (file) setSttAudio(file, file.name);
+  });
+
+  // Live Microphone Recording
+  function formatTime(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function startMicVisualizer(stream) {
+    try {
+      micAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = micAudioCtx.createMediaStreamSource(stream);
+      const analyser = micAudioCtx.createAnalyser();
+      analyser.fftSize = 128;
+      src.connect(analyser);
+
+      const canvas = $('micVisualizer');
+      const ctx = canvas.getContext('2d');
+      const data = new Uint8Array(analyser.frequencyBinCount);
+
+      const draw = () => {
+        const w = (canvas.width = canvas.clientWidth || 260);
+        const h = canvas.height;
+        analyser.getByteFrequencyData(data);
+        ctx.clearRect(0, 0, w, h);
+        const bars = 28;
+        const step = w / bars;
+        ctx.fillStyle = '#06b6d4';
+        for (let i = 0; i < bars; i++) {
+          const val = data[i % data.length] / 255;
+          const barH = Math.max(4, val * (h - 8));
+          ctx.fillRect(i * step + 2, (h - barH) / 2, Math.max(2, step - 4), barH);
+        }
+        micAnimFrame = requestAnimationFrame(draw);
+      };
+      draw();
+    } catch {
+      // Ignore visualizer error
+    }
+  }
+
+  function stopMicVisualizer() {
+    if (micAnimFrame) cancelAnimationFrame(micAnimFrame);
+    micAnimFrame = null;
+    if (micAudioCtx) {
+      micAudioCtx.close().catch(() => {});
+      micAudioCtx = null;
+    }
+    const canvas = $('micVisualizer');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  $('recordBtn').addEventListener('click', async () => {
+    hideAlert();
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      mediaRecorder.stop();
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showAlert('သင့် Browser သည် Microphone အသံသွင်းခြင်းကို မပံ့ပိုးပါ။');
+      return;
+    }
+
+    try {
+      recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+
+      mediaRecorder = mimeType
+        ? new MediaRecorder(recordingStream, { mimeType })
+        : new MediaRecorder(recordingStream);
+
+      recordingChunks = [];
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordingChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        clearInterval(recordInterval);
+        stopMicVisualizer();
+        recordingStream.getTracks().forEach((t) => t.stop());
+        $('recordBtn').classList.remove('recording');
+        $('recordStatus').textContent = 'မိုက်ခရိုဖုန်းဖြင့် အသံသွင်းမယ်';
+
+        const blobType = mediaRecorder.mimeType || 'audio/webm';
+        const ext = blobType.includes('mp4') ? 'm4a' : blobType.includes('ogg') ? 'ogg' : 'webm';
+        const blob = new Blob(recordingChunks, { type: blobType });
+        if (blob.size > 0) {
+          setSttAudio(blob, `recording-${Date.now()}.${ext}`);
+        }
+      };
+
+      mediaRecorder.start();
+      recordSeconds = 0;
+      $('recordTimer').textContent = '00:00';
+      $('recordBtn').classList.add('recording');
+      $('recordStatus').textContent = 'အသံသွင်းနေသည်... (ရပ်ရန် နှိပ်ပါ)';
+      startMicVisualizer(recordingStream);
+
+      recordInterval = setInterval(() => {
+        recordSeconds += 1;
+        $('recordTimer').textContent = formatTime(recordSeconds);
+      }, 1000);
+    } catch (err) {
+      showAlert(`Microphone ခွင့်ပြုချက် မရရှိပါ: ${err.message}`);
+    }
+  });
+
+  // Transcribe Audio
+  $('transcribeBtn').addEventListener('click', async () => {
+    hideAlert();
+    const profile = getActiveProfile();
+    if (!sttAudioBlob) {
+      showAlert('အသံသွင်းပါ သို့မဟုတ် အသံဖိုင် တစ်ခု တင်ပေးပါ။');
+      return;
+    }
+
+    const btn = $('transcribeBtn');
+    btn.disabled = true;
+    $('sttSpinner').classList.remove('hidden');
+    $('sttBtnLabel').textContent = 'စာသားပြောင်းနေသည်...';
+    sttProgress.start();
+
+    try {
+      const params = new URLSearchParams({
+        profile: profile.id,
+        mode: $('sttModeSelect').value,
+        filename: sttAudioFilename,
+        diarize: String($('diarizeToggle').checked),
+        tag_audio_events: String($('audioEventsToggle').checked),
+      });
+      const lang = $('sttLanguageSelect').value;
+      if (lang) params.set('language_code', lang);
+
+      const res = await fetch(`/api/stt?${params.toString()}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': sttAudioBlob.type || 'audio/webm',
+        },
+        body: sttAudioBlob,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+
+      sttProgress.finish();
+
+      const transcript = data.text || '';
+      $('sttOutput').value = transcript;
+
+      const hasText = Boolean(transcript.trim());
+      $('copyTranscriptBtn').disabled = !hasText;
+      $('downloadTranscriptBtn').disabled = !hasText;
+      $('sendToTtsBtn').disabled = !hasText;
+
+      const langBadge = $('detectedLangBadge');
+      if (data.language_code) {
+        const prob = typeof data.language_probability === 'number'
+          ? ` (${Math.round(data.language_probability * 100)}%)`
+          : '';
+        langBadge.textContent = `Lang: ${data.language_code}${prob}`;
+        langBadge.classList.remove('hidden');
+      } else {
+        langBadge.classList.add('hidden');
+      }
+
+      const words = Array.isArray(data.words) ? data.words : [];
+      const details = $('wordsDetails');
+      const container = $('wordsContainer');
+      container.innerHTML = '';
+
+      if (words.length) {
+        details.classList.remove('hidden');
+        for (const w of words) {
+          if (w.type === 'spacing') continue;
+          const chip = document.createElement('span');
+          chip.className = 'word-chip';
+          const spk = w.speaker_id ? `[${w.speaker_id}] ` : '';
+          const ts = typeof w.start === 'number' ? `${w.start.toFixed(1)}s` : '';
+          chip.innerHTML = `${escapeHtml(spk + (w.text || ''))}<small>${escapeHtml(ts)}</small>`;
+          container.appendChild(chip);
+        }
+      } else {
+        details.classList.add('hidden');
+      }
+    } catch (err) {
+      sttProgress.fail();
+      showAlert(`Speech-to-Text မအောင်မြင်ပါ: ${err.message}`);
+    } finally {
+      btn.disabled = !sttAudioBlob;
+      $('sttSpinner').classList.add('hidden');
+      $('sttBtnLabel').textContent = 'စာသားပြောင်းမယ်';
+    }
+  });
+
+  $('copyTranscriptBtn').addEventListener('click', async () => {
+    const text = $('sttOutput').value;
+    if (!text) return;
+    await navigator.clipboard.writeText(text);
+    showAlert('စာသားကို Copy ကူးပြီးပါပြီ။', 'success');
+    setTimeout(hideAlert, 2500);
+  });
+
+  $('downloadTranscriptBtn').addEventListener('click', () => {
+    const text = $('sttOutput').value;
+    if (!text) return;
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `voice-fu-transcript-${Date.now()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  $('sendToTtsBtn').addEventListener('click', () => {
+    const text = $('sttOutput').value.trim();
+    if (!text) return;
+    $('ttsText').value = text;
+    updateCharCount();
+    switchTab('tts');
+    $('ttsText').focus();
+  });
+
+  // ==================== FREE VERSION 1-MONTH COUNTDOWN (26 DEC 2026 -> 27 JAN 2027) ====================
+  const FREE_TRIAL_START = new Date('2026-12-26T00:00:00+06:30').getTime();
+  const FREE_TRIAL_END = new Date('2027-01-27T00:00:00+06:30').getTime();
+
+  function updateLaunchCountdown() {
+    const now = Date.now();
+    const diff = FREE_TRIAL_END - now;
+
+    if (diff <= 0) {
+      // Free trial ended -> switch to Pro Version Launch banner (NO pricing)
+      $('cdDays').textContent = '00';
+      $('cdHours').textContent = '00';
+      $('cdMinutes').textContent = '00';
+      $('cdSeconds').textContent = '00';
+
+      $('launchBanner').classList.add('launch-pro-active');
+      $('planStatusPill').className = 'plan-pill plan-pill-pro';
+      $('planStatusPill').textContent = '★ PRO VERSION LAUNCHED';
+      $('launchHeadline').textContent = 'Voice FU — Pro Version စတင်မိတ်ဆက်ပါပြီ!';
+      $('launchSubtitle').innerHTML =
+        '၁ လ အခမဲ့ အစမ်းသုံးကာလ ပြီးဆုံးသွားပြီဖြစ်ပါသည်။ အဆင့်မြင့် Feature များအတွက် <strong>Pro Version</strong> ကို ဝယ်ယူအသုံးပြုနိုင်ပါပြီ။';
+      $('headerPlanBadge').className = 'mini-plan-badge mini-pro';
+      $('headerPlanBadge').textContent = 'PRO';
+      return;
+    }
+
+    const totalSec = Math.floor(diff / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+
+    $('cdDays').textContent = String(days).padStart(2, '0');
+    $('cdHours').textContent = String(hours).padStart(2, '0');
+    $('cdMinutes').textContent = String(mins).padStart(2, '0');
+    $('cdSeconds').textContent = String(secs).padStart(2, '0');
+  }
+
+  updateLaunchCountdown();
+  setInterval(updateLaunchCountdown, 1000);
+
+  // Boot
+  updateCharCount();
+  loadProfiles();
+})();

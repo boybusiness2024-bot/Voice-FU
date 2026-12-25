@@ -1,0 +1,12 @@
+{
+  "name": "vocal-tester",
+  "version": "1.0.0",
+  "description": "Text-to-Speech and Speech-to-Text web application powered by ElevenLabs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

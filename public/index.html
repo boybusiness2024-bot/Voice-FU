@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice FU — Jarlab Flash AI Voice Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <div class="app-shell">
+    <!-- ==================== TOP FREE VERSION LAUNCH & COUNTDOWN BANNER ==================== -->
+    <section id="launchBanner" class="launch-banner" aria-label="Free Version အစမ်းသုံးကာလ">
+      <div class="launch-left">
+        <div class="launch-badges">
+          <span id="planStatusPill" class="plan-pill plan-pill-free">✦ FREE VERSION</span>
+          <span class="launch-date-pill">၂၆ ဒီဇင်ဘာ ၂၀၂၆ — ၂၇ ဇန်နဝါရီ ၂၀၂၇</span>
+        </div>
+        <h2 id="launchHeadline" class="launch-title">Voice FU — ၁ လ အခမဲ့ အစမ်းသုံးကာလ စတင်မိတ်ဆက်ခြင်း</h2>
+        <p id="launchSubtitle" class="launch-desc">
+          ယခုကာလအတွင်း Voice FU ၏ Feature အားလုံးကို <strong>Free Version</strong> ဖြင့် အခမဲ့ စမ်းသပ်အသုံးပြုနိုင်ပါသည်။ အစမ်းသုံးကာလ ပြီးဆုံးပါက <strong>Pro Version</strong> ကို စတင်မိတ်ဆက်ပေးသွားပါမည်။
+        </p>
+      </div>
+
+      <div class="launch-right">
+        <div id="countdownWrap" class="countdown-wrap">
+          <div class="countdown-caption">Free Version ကျန်ရှိချိန်</div>
+          <div class="countdown-grid" role="timer" aria-live="off">
+            <div class="cd-box">
+              <span id="cdDays" class="cd-num">31</span>
+              <span class="cd-unit">ရက်</span>
+            </div>
+            <span class="cd-sep">:</span>
+            <div class="cd-box">
+              <span id="cdHours" class="cd-num">00</span>
+              <span class="cd-unit">နာရီ</span>
+            </div>
+            <span class="cd-sep">:</span>
+            <div class="cd-box">
+              <span id="cdMinutes" class="cd-num">00</span>
+              <span class="cd-unit">မိနစ်</span>
+            </div>
+            <span class="cd-sep">:</span>
+            <div class="cd-box">
+              <span id="cdSeconds" class="cd-num">00</span>
+              <span class="cd-unit">စက္ကန့်</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" x2="12" y1="19" y2="22" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>Voice FU</h1>
+            <span id="headerPlanBadge" class="mini-plan-badge mini-free">FREE</span>
+          </div>
+          <p class="subtitle">Jarlab Flash မှ ထုတ်လုပ်ထားသော AI အသံ နှင့် စကားသံ Studio</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="brand-pill">Powered by Jarlab Flash</span>
+        <span id="statusBadge" class="status-pill status-loading">
+          <span class="status-dot"></span>
+          <span id="statusText">ချိတ်ဆက်နေသည်...</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Jarlab Flash Model Switcher -->
+    <section class="card model-switcher-card" aria-label="Jarlab Flash AI Model ရွေးချယ်ရန်">
+      <div class="card-header">
+        <div>
+          <h2>Jarlab Voice မော်ဒယ် ရွေးချယ်ပါ</h2>
+          <p class="muted">Jarlab Flash မှ ထုတ်လုပ်ထားသော Jarlab Voice 1.0 နှင့် Jarlab Voice 1.1 မော်ဒယ်များမှ နှစ်သက်ရာ ရွေးချယ်အသုံးပြုပါ။</p>
+        </div>
+      </div>
+
+      <div id="profileCards" class="profile-grid">
+        <!-- Jarvis 1.0 & Jarvis 1.1 cards populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Mode Switcher Tabs -->
+    <nav class="tabs" role="tablist" aria-label="လုပ်ဆောင်ချက် ရွေးချယ်ရန်">
+      <button id="tabTts" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panelTts" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <span>Text-to-Speech <small>(စာမှ အသံ)</small></span>
+      </button>
+      <button id="tabStt" class="tab-btn" role="tab" aria-selected="false" aria-controls="panelStt" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+          <line x1="12" x2="12" y1="19" y2="22" />
+        </svg>
+        <span>Speech-to-Text <small>(အသံမှ စာ)</small></span>
+      </button>
+    </nav>
+
+    <!-- Global Alert Banner -->
+    <div id="alertBanner" class="alert hidden" role="alert">
+      <span id="alertMessage"></span>
+      <button id="alertClose" class="icon-btn" type="button" aria-label="ပိတ်ရန်">&times;</button>
+    </div>
+
+    <!-- ==================== PANEL 1: TEXT TO SPEECH ==================== -->
+    <section id="panelTts" class="panel active" role="tabpanel" aria-labelledby="tabTts">
+      <div class="grid-2">
+        <!-- Left: Text Input & Output -->
+        <div class="col-main">
+          <div class="card">
+            <div class="card-header">
+              <h2>စာသား ရိုက်ထည့်ပါ <span class="en-hint">Input Text</span></h2>
+              <div class="chip-group">
+                <button class="chip" type="button" data-sample="my">မြန်မာ နမူနာ</button>
+                <button class="chip" type="button" data-sample="en">English Sample</button>
+                <button class="chip" type="button" data-sample="jp">日本語</button>
+                <button id="clearTtsBtn" class="chip chip-muted" type="button">ရှင်းမယ်</button>
+              </div>
+            </div>
+
+            <textarea
+              id="ttsText"
+              class="textarea"
+              rows="7"
+              maxlength="5000"
+              placeholder="ဒီနေရာမှာ စာရိုက်ထည့်ပြီး 'အသံထွက်ဖတ်မယ်' ကို နှိပ်ပါ... (မြန်မာ၊ English နှင့် အခြားဘာသာစကားများ)"
+            ></textarea>
+
+            <div class="textarea-footer">
+              <span id="charCount" class="muted">0 / 5,000 စာလုံး</span>
+              <button id="generateTtsBtn" class="btn btn-primary" type="button">
+                <span class="btn-spinner hidden" id="ttsSpinner"></span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+                <span id="ttsBtnLabel">အသံထွက်ဖတ်မယ်</span>
+              </button>
+            </div>
+
+            <!-- 1% - 100% Step Progress Bar (TTS) -->
+            <div id="ttsProgressBox" class="progress-box hidden" aria-live="polite">
+              <div class="progress-top">
+                <span id="ttsProgressStep" class="progress-step-label">ပြင်ဆင်နေသည်...</span>
+                <strong id="ttsProgressPercent" class="progress-percent">1%</strong>
+              </div>
+              <div class="progress-track">
+                <div id="ttsProgressFill" class="progress-fill" style="width: 1%"></div>
+              </div>
+              <div class="progress-stages" id="ttsProgressStages">
+                <span class="stage-dot active" data-stage="1">၁။ စစ်ဆေး</span>
+                <span class="stage-dot" data-stage="2">၂။ ဘာသာပြန်/အသံပြင်</span>
+                <span class="stage-dot" data-stage="3">၃။ အသံဖန်တီး</span>
+                <span class="stage-dot" data-stage="4">၄။ ပြီးဆုံး</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Audio Output Player -->
+          <div id="ttsOutputCard" class="card hidden">
+            <div class="card-header">
+              <h2>ထွက်ရှိလာသော အသံ <span class="en-hint">Generated Audio</span></h2>
+              <div class="chip-group">
+                <button id="downloadTtsBtn" class="btn btn-secondary btn-sm" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" x2="12" y1="15" y2="3" />
+                  </svg>
+                  <span id="downloadTtsLabel">အသံဖိုင် ဒေါင်းလုဒ်</span>
+                </button>
+              </div>
+            </div>
+            <div id="spokenTextNotice" class="translated-notice hidden"></div>
+            <canvas id="ttsVisualizer" class="visualizer" height="64"></canvas>
+            <audio id="ttsAudio" class="audio-player" controls></audio>
+          </div>
+
+          <!-- Session History -->
+          <div class="card">
+            <div class="card-header">
+              <div class="header-left-group">
+                <h2>မှတ်တမ်း <span class="en-hint">History</span></h2>
+                <span id="historyCount" class="badge">0</span>
+              </div>
+              <button id="clearAllHistoryBtn" class="btn btn-danger-ghost btn-sm hidden" type="button">
+                🗑 အားလုံးဖျက်မယ်
+              </button>
+            </div>
+            <div id="historyList" class="history-list">
+              <p class="empty-state">အသံပြောင်းပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် ပေါ်လာပါမည်။</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Voice, Gender, Age, Emotion & Language Settings -->
+        <aside class="col-side">
+          <div class="card">
+            <div class="card-header">
+              <h2>အသံ နှင့် ခံစားချက် ဆက်တင်</h2>
+              <button id="refreshVoicesBtn" class="icon-btn" type="button" title="အသံစာရင်း ပြန်ခေါ်ရန်">↻</button>
+            </div>
+
+            <!-- Gender Filter -->
+            <div class="field">
+              <label>လိင်အမျိုးအစား (Gender)</label>
+              <div class="pill-group" id="genderFilterGroup">
+                <button type="button" class="filter-pill active" data-gender="all">အားလုံး</button>
+                <button type="button" class="filter-pill" data-gender="male">ယောက်ျားလေး</button>
+                <button type="button" class="filter-pill" data-gender="female">မိန်းကလေး</button>
+              </div>
+            </div>
+
+            <!-- Age / Character Filter -->
+            <div class="field">
+              <label>အသက်အရွယ် (Age / Character)</label>
+              <div class="pill-group" id="ageFilterGroup">
+                <button type="button" class="filter-pill active" data-age="all">အားလုံး</button>
+                <button type="button" class="filter-pill" data-age="child">ကလေးလေး</button>
+                <button type="button" class="filter-pill" data-age="young">လူငယ်</button>
+                <button type="button" class="filter-pill" data-age="adult">လူလတ်ပိုင်း</button>
+                <button type="button" class="filter-pill" data-age="elderly">အဘိုးကြီး / အဘွားကြီး</button>
+              </div>
+            </div>
+
+            <!-- Voice Dropdown -->
+            <div class="field">
+              <label for="voiceSelect">အသံ ရွေးချယ်ပါ (Voice)</label>
+              <div class="voice-row">
+                <select id="voiceSelect" class="select">
+                  <option value="">အသံများ ခေါ်ယူနေသည်...</option>
+                </select>
+                <button id="previewVoiceBtn" class="btn btn-secondary btn-sm" type="button" title="နမူနာ အသံနားထောင်ရန်" disabled>
+                  ▶
+                </button>
+              </div>
+              <div id="voiceMeta" class="voice-meta"></div>
+              <audio id="voicePreviewAudio" class="hidden"></audio>
+            </div>
+
+            <!-- Emotion Selector -->
+            <div class="field">
+              <label for="emotionSelect">ခံစားချက် / အသံနေအသံထား (Emotion)</label>
+              <select id="emotionSelect" class="select">
+                <option value="neutral">ပုံမှန် (Natural)</option>
+                <option value="happy">ပျော်ရွှင်သော (Happy / Cheerful)</option>
+                <option value="sad">ဝမ်းနည်းသော (Sad / Soft)</option>
+                <option value="angry">ဒေါသထွက်သော (Angry / Intense)</option>
+                <option value="excited">စိတ်လှုပ်ရှားတက်ကြွသော (Excited)</option>
+                <option value="calm">အေးဆေးတည်ငြိမ်သော (Calm / Soothing)</option>
+                <option value="whisper">တိုးတိုးလေးပြောသော (Whisper)</option>
+                <option value="storytelling">ပုံပြင်ပြောဟန် (Storytelling)</option>
+                <option value="news">သတင်းကြေညာဟန် (News Anchor)</option>
+              </select>
+            </div>
+
+            <!-- Language Selector (TTS) -->
+            <div class="field">
+              <label for="ttsLanguageSelect">ဘာသာစကား (Language)</label>
+              <select id="ttsLanguageSelect" class="select">
+                <option value="">အလိုအလျောက် (Auto-detect)</option>
+                <option value="mya">မြန်မာ (Burmese)</option>
+                <option value="eng">English</option>
+                <option value="tha">ထိုင်း (Thai)</option>
+                <option value="jpn">ဂျပန် (Japanese)</option>
+                <option value="kor">ကိုရီးယား (Korean)</option>
+                <option value="zho">တရုတ် (Chinese)</option>
+                <option value="hin">ဟိန္ဒီ (Hindi)</option>
+                <option value="vie">ဗီယက်နမ် (Vietnamese)</option>
+                <option value="ind">အင်ဒိုနီးရှား (Indonesian)</option>
+                <option value="msa">မလေး (Malay)</option>
+                <option value="fra">ပြင်သစ် (French)</option>
+                <option value="deu">ဂျာမန် (German)</option>
+                <option value="spa">စပိန် (Spanish)</option>
+                <option value="ara">အာရပ် (Arabic)</option>
+                <option value="rus">ရုရှား (Russian)</option>
+              </select>
+            </div>
+
+            <!-- Jarlab Flash Mode -->
+            <div class="field">
+              <label for="ttsModeSelect">Jarlab Flash အသံမုဒ် (Mode)</label>
+              <select id="ttsModeSelect" class="select"></select>
+            </div>
+
+            <!-- Speed & Audio Effects (Works for BOTH Jarlab Voice 1.0 & 1.1) -->
+            <hr class="divider" />
+
+            <div class="effects-section">
+              <div class="effects-header">
+                <h3>အနှေး / အမြန် နှင့် အသံ Effect များ</h3>
+                <button id="resetEffectsBtn" class="btn btn-ghost btn-xs" type="button">မူလပြန်ထားမယ်</button>
+              </div>
+
+              <!-- Speed Control -->
+              <div class="slider-field">
+                <div class="slider-label">
+                  <label for="speedSlider">အနှေး / အမြန် (Speed)</label>
+                  <span id="speedValue" class="slider-val">1.00x</span>
+                </div>
+                <input id="speedSlider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+                <div class="pill-group speed-presets" id="speedPresetGroup">
+                  <button type="button" class="filter-pill" data-speed="0.75">0.75x နှေး</button>
+                  <button type="button" class="filter-pill active" data-speed="1.0">1.0x ပုံမှန်</button>
+                  <button type="button" class="filter-pill" data-speed="1.25">1.25x မြန်</button>
+                  <button type="button" class="filter-pill" data-speed="1.5">1.5x အမြန်</button>
+                </div>
+              </div>
+
+              <!-- Audio Effect Presets -->
+              <div class="field">
+                <label for="effectPresetSelect">အသံ Effect ရွေးချယ်ပါ (Voice Effects)</label>
+                <select id="effectPresetSelect" class="select">
+                  <option value="none">မူရင်းအသံ (Original)</option>
+                  <option value="studio">Studio ကြည်လင် (Studio Clear)</option>
+                  <option value="echo">ပဲ့တင်သံ (Echo)</option>
+                  <option value="reverb">ခန်းမကျယ်သံ (Hall Reverb)</option>
+                  <option value="radio">ရေဒီယို / ဖုန်းသံ (Vintage Radio)</option>
+                  <option value="deep">အသံနက် / ဩဇာသံ (Deep Bass)</option>
+                  <option value="robot">စက်ရုပ်သံ (Robot Sci-Fi)</option>
+                  <option value="chipmunk">ကာတွန်း / အသံချွန် (Chipmunk)</option>
+                </select>
+              </div>
+
+              <!-- Fine-Tune Effect Sliders -->
+              <div class="slider-field">
+                <div class="slider-label">
+                  <label for="bassSlider">ဘေ့စ်အသံ (Bass)</label>
+                  <span id="bassValue" class="slider-val">0 dB</span>
+                </div>
+                <input id="bassSlider" type="range" min="-10" max="12" step="1" value="0" />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label">
+                  <label for="trebleSlider">အသံကြည်လင်မှု (Treble)</label>
+                  <span id="trebleValue" class="slider-val">0 dB</span>
+                </div>
+                <input id="trebleSlider" type="range" min="-10" max="12" step="1" value="0" />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label">
+                  <label for="echoSlider">ပဲ့တင်သံ (Echo)</label>
+                  <span id="echoValue" class="slider-val">0%</span>
+                </div>
+                <input id="echoSlider" type="range" min="0" max="80" step="5" value="0" />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label">
+                  <label for="reverbSlider">ခန်းမသံ (Reverb)</label>
+                  <span id="reverbValue" class="slider-val">0%</span>
+                </div>
+                <input id="reverbSlider" type="range" min="0" max="80" step="5" value="0" />
+              </div>
+            </div>
+
+            <!-- Extra Voice Fine-tune sliders for Jarlab Voice 1.0 -->
+            <div id="fineTuneSliders">
+              <hr class="divider" />
+
+              <div class="slider-field">
+                <div class="slider-label">
+                  <label for="stabilitySlider">တည်ငြိမ်မှု (Stability)</label>
+                  <span id="stabilityValue" class="slider-val">0.55</span>
+                </div>
+                <input id="stabilitySlider" type="range" min="0" max="1" step="0.05" value="0.55" />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label">
+                  <label for="similaritySlider">အသံတူညီမှု (Similarity)</label>
+                  <span id="similarityValue" class="slider-val">0.75</span>
+                </div>
+                <input id="similaritySlider" type="range" min="0" max="1" step="0.05" value="0.75" />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label">
+                  <label for="styleSlider">ခံစားချက် ပြင်းအား (Expressiveness)</label>
+                  <span id="styleValue" class="slider-val">0.00</span>
+                </div>
+                <input id="styleSlider" type="range" min="0" max="1" step="0.05" value="0" />
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== PANEL 2: SPEECH TO TEXT ==================== -->
+    <section id="panelStt" class="panel" role="tabpanel" aria-labelledby="tabStt">
+      <div class="grid-2">
+        <!-- Left: Recorder / Uploader & Transcript -->
+        <div class="col-main">
+          <div class="card">
+            <div class="card-header">
+              <h2>အသံသွင်းပါ သို့မဟုတ် ဖိုင်တင်ပါ <span class="en-hint">Record or Upload Audio</span></h2>
+            </div>
+
+            <div class="stt-input-grid">
+              <!-- Live Mic Recorder -->
+              <div class="recorder-box">
+                <button id="recordBtn" class="mic-btn" type="button" aria-label="အသံသွင်းရန် / ရပ်ရန်">
+                  <svg id="micIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" x2="12" y1="19" y2="22" />
+                  </svg>
+                </button>
+                <div class="recorder-info">
+                  <div id="recordStatus" class="recorder-title">မိုက်ခရိုဖုန်းဖြင့် အသံသွင်းမယ်</div>
+                  <div id="recordTimer" class="recorder-timer">00:00</div>
+                </div>
+                <canvas id="micVisualizer" class="visualizer visualizer-sm" height="44"></canvas>
+              </div>
+
+              <!-- File Upload Dropzone -->
+              <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="အသံဖိုင် တင်ရန်">
+                <input id="audioFileInput" type="file" accept="audio/*,video/mp4,video/webm" class="hidden" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="32" height="32">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" x2="12" y1="3" y2="15" />
+                </svg>
+                <p class="dropzone-title">အသံဖိုင် ဆွဲထည့်ပါ (သို့) နှိပ်၍ ရွေးပါ</p>
+                <p class="muted">MP3, WAV, M4A, WebM, OGG, FLAC (Max 25MB)</p>
+              </div>
+            </div>
+
+            <!-- Selected / Recorded Audio Preview -->
+            <div id="sttPreviewBox" class="stt-preview hidden">
+              <div class="stt-preview-header">
+                <span id="sttFileName" class="file-pill">recording.webm</span>
+                <button id="clearSttAudioBtn" class="btn btn-ghost btn-sm" type="button">ဖယ်ရှားမယ်</button>
+              </div>
+              <audio id="sttAudioPreview" class="audio-player" controls></audio>
+            </div>
+
+            <div class="stt-actions">
+              <button id="transcribeBtn" class="btn btn-primary" type="button" disabled>
+                <span class="btn-spinner hidden" id="sttSpinner"></span>
+                <span id="sttBtnLabel">စာသားပြောင်းမယ်</span>
+              </button>
+            </div>
+
+            <!-- 1% - 100% Step Progress Bar (STT) -->
+            <div id="sttProgressBox" class="progress-box hidden" aria-live="polite">
+              <div class="progress-top">
+                <span id="sttProgressStep" class="progress-step-label">အသံဖိုင် ပြင်ဆင်နေသည်...</span>
+                <strong id="sttProgressPercent" class="progress-percent">1%</strong>
+              </div>
+              <div class="progress-track">
+                <div id="sttProgressFill" class="progress-fill" style="width: 1%"></div>
+              </div>
+              <div class="progress-stages" id="sttProgressStages">
+                <span class="stage-dot active" data-stage="1">၁။ ဖိုင်ပို့</span>
+                <span class="stage-dot" data-stage="2">၂။ အသံဖတ်</span>
+                <span class="stage-dot" data-stage="3">၃။ စာသားပြောင်း</span>
+                <span class="stage-dot" data-stage="4">၄။ ပြီးဆုံး</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Transcript Output -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ပြောင်းပြီးသား စာသား <span class="en-hint">Transcript</span></h2>
+              </div>
+              <div class="chip-group">
+                <span id="detectedLangBadge" class="badge hidden"></span>
+                <button id="copyTranscriptBtn" class="btn btn-secondary btn-sm" type="button" disabled>Copy</button>
+                <button id="downloadTranscriptBtn" class="btn btn-secondary btn-sm" type="button" disabled>.txt</button>
+                <button id="sendToTtsBtn" class="btn btn-accent btn-sm" type="button" disabled>အသံပြန်ဖတ်မယ် →</button>
+              </div>
+            </div>
+
+            <textarea
+              id="sttOutput"
+              class="textarea"
+              rows="6"
+              placeholder="အသံမှ ပြောင်းလဲထားသော စာသားများ ဒီနေရာတွင် ပေါ်လာပါမည်..."
+            ></textarea>
+
+            <details id="wordsDetails" class="words-details hidden">
+              <summary>စကားလုံးအလိုက် အချိန်မှတ်တမ်း (Timestamps &amp; Speakers)</summary>
+              <div id="wordsContainer" class="words-container"></div>
+            </details>
+          </div>
+        </div>
+
+        <!-- Right: STT Options -->
+        <aside class="col-side">
+          <div class="card">
+            <div class="card-header">
+              <h2>စကားသံဖမ်းယူမှု ဆက်တင်</h2>
+            </div>
+
+            <div class="field">
+              <label for="sttModeSelect">Jarlab Flash မုဒ် (Mode)</label>
+              <select id="sttModeSelect" class="select"></select>
+            </div>
+
+            <div class="field">
+              <label for="sttLanguageSelect">ဘာသာစကား (Language)</label>
+              <select id="sttLanguageSelect" class="select">
+                <option value="">အလိုအလျောက် သိရှိမည် (Auto-detect)</option>
+                <option value="mya">မြန်မာ (Burmese)</option>
+                <option value="eng">English</option>
+                <option value="tha">ထိုင်း (Thai)</option>
+                <option value="jpn">ဂျပန် (Japanese)</option>
+                <option value="kor">ကိုရီးယား (Korean)</option>
+                <option value="zho">တရုတ် (Chinese)</option>
+                <option value="hin">ဟိန္ဒီ (Hindi)</option>
+                <option value="vie">ဗီယက်နမ် (Vietnamese)</option>
+                <option value="ind">အင်ဒိုနီးရှား (Indonesian)</option>
+                <option value="msa">မလေး (Malay)</option>
+                <option value="fra">ပြင်သစ် (French)</option>
+                <option value="deu">ဂျာမန် (German)</option>
+                <option value="spa">စပိန် (Spanish)</option>
+                <option value="ara">အာရပ် (Arabic)</option>
+                <option value="rus">ရုရှား (Russian)</option>
+              </select>
+            </div>
+
+            <hr class="divider" />
+
+            <label class="toggle-row">
+              <input id="diarizeToggle" type="checkbox" />
+              <span>
+                <strong>စကားပြောသူ ခွဲခြားမည် (Speaker Diarization)</strong>
+                <small>စကားပြောသူ တစ်ဦးချင်းစီ ခွဲခြားဖော်ပြပေးမည်</small>
+              </span>
+            </label>
+
+            <label class="toggle-row">
+              <input id="audioEventsToggle" type="checkbox" checked />
+              <span>
+                <strong>အသံဖြစ်ရပ် မှတ်သားမည် (Audio Events)</strong>
+                <small>ရယ်သံ၊ လက်ခုပ်သံ စသည်တို့ကို မှတ်သားပေးမည်</small>
+              </span>
+            </label>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Voice FU (Free Version) • Powered by <strong>Jarlab Flash</strong> (Jarlab Voice 1.0 &amp; Jarlab Voice 1.1)</span>
+    </footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
