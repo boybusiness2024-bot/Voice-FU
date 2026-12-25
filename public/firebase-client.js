@@ -28,30 +28,49 @@ import {
   serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
 
-const cfg = window.VOICE_FU_FIREBASE_CONFIG || {};
-const isConfigured = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId);
-
+let isConfigured = false;
 let app = null;
 let auth = null;
 let db = null;
 let googleProvider = null;
 
-if (isConfigured) {
-  app = initializeApp({
-    apiKey: cfg.apiKey,
-    authDomain: cfg.authDomain,
-    projectId: cfg.projectId,
-    storageBucket: cfg.storageBucket || undefined,
-    messagingSenderId: cfg.messagingSenderId || undefined,
-    appId: cfg.appId,
-  });
-  auth = getAuth(app);
-  const dbId = (cfg.databaseId || '').trim();
-  db = dbId && dbId !== '(default)' ? getFirestore(app, dbId) : getFirestore(app);
-  googleProvider = new GoogleAuthProvider();
-  googleProvider.setCustomParameters({ prompt: 'select_account' });
-  getRedirectResult(auth).catch(() => {});
+async function bootstrapFirebase() {
+  let cfg = window.VOICE_FU_FIREBASE_CONFIG || {};
+  if (!(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId)) {
+    try {
+      const res = await fetch('/api/firebase-config');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.configured && data.config) {
+          cfg = data.config;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  isConfigured = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId);
+  if (isConfigured) {
+    app = initializeApp({
+      apiKey: cfg.apiKey,
+      authDomain: cfg.authDomain,
+      projectId: cfg.projectId,
+      storageBucket: cfg.storageBucket || undefined,
+      messagingSenderId: cfg.messagingSenderId || undefined,
+      appId: cfg.appId,
+      measurementId: cfg.measurementId || undefined,
+    });
+    auth = getAuth(app);
+    const dbId = (cfg.databaseId || '').trim();
+    db = dbId && dbId !== '(default)' ? getFirestore(app, dbId) : getFirestore(app);
+    googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+    getRedirectResult(auth).catch(() => {});
+  }
 }
+
+await bootstrapFirebase();
 
 function mapAuthError(err) {
   const code = err?.code || '';

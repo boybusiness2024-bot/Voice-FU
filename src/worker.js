@@ -370,6 +370,21 @@ export default {
     const profiles = buildProfiles(env);
     const getProfile = (id) => profiles[id] || profiles['jarvis-1.0'];
 
+    if (pathname === '/api/firebase-config' && request.method === 'GET') {
+      const cfg = {
+        apiKey: (env.FIREBASE_API_KEY || '').trim(),
+        authDomain: (env.FIREBASE_AUTH_DOMAIN || '').trim(),
+        projectId: (env.FIREBASE_PROJECT_ID || '').trim(),
+        storageBucket: (env.FIREBASE_STORAGE_BUCKET || '').trim(),
+        messagingSenderId: (env.FIREBASE_MESSAGING_SENDER_ID || '').trim(),
+        appId: (env.FIREBASE_APP_ID || '').trim(),
+        measurementId: (env.FIREBASE_MEASUREMENT_ID || '').trim(),
+        databaseId: (env.FIREBASE_DATABASE_ID || '(default)').trim(),
+      };
+      const configured = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId);
+      return jsonResponse({ configured, config: configured ? cfg : null });
+    }
+
     if (pathname === '/api/models' && request.method === 'GET') {
       const list = Object.values(profiles).map((p) => ({
         id: p.id,

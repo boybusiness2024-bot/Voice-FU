@@ -851,6 +851,22 @@ async function callEngineB(modelId, apiKey, payload, profileName) {
 async function handleApi(req, res, parsedUrl) {
   const { pathname, searchParams } = parsedUrl;
 
+  // GET /api/firebase-config — serves Firebase Web App config from backend env
+  if (pathname === '/api/firebase-config' && req.method === 'GET') {
+    const cfg = {
+      apiKey: (process.env.FIREBASE_API_KEY || '').trim(),
+      authDomain: (process.env.FIREBASE_AUTH_DOMAIN || '').trim(),
+      projectId: (process.env.FIREBASE_PROJECT_ID || '').trim(),
+      storageBucket: (process.env.FIREBASE_STORAGE_BUCKET || '').trim(),
+      messagingSenderId: (process.env.FIREBASE_MESSAGING_SENDER_ID || '').trim(),
+      appId: (process.env.FIREBASE_APP_ID || '').trim(),
+      measurementId: (process.env.FIREBASE_MEASUREMENT_ID || '').trim(),
+      databaseId: (process.env.FIREBASE_DATABASE_ID || '(default)').trim(),
+    };
+    const configured = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId);
+    return sendJson(res, 200, { configured, config: configured ? cfg : null });
+  }
+
   // GET /api/models — strictly Jarlab Flash branding only, ZERO API keys or third-party names
   if (pathname === '/api/models' && req.method === 'GET') {
     const list = Object.values(PROFILES).map((p) => ({
