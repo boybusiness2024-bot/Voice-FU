@@ -1038,7 +1038,7 @@ async function handleApi(req, res, parsedUrl) {
                 headers: { 'x-goog-api-key': engineBKey, 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
               },
-              22000
+              45000
             );
 
             if (!attempt.ok) {

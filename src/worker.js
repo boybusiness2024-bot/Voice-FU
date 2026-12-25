@@ -504,7 +504,7 @@ export default {
                     generation_config: { speech_config: [{ voice: persona.internalVoice }] },
                   }),
                 },
-                22000
+                45000
               );
               if (!attempt.ok) {
                 markModelCooldown(candidateModel, attempt.status);
