@@ -1501,6 +1501,18 @@
     if (!text) return;
     $('ttsText').value = text;
     updateCharCount();
+    const targetClone = activeClonedVoice || clonedVoices[0];
+    if (targetClone && $('voiceSelect')) {
+      let opt = Array.from($('voiceSelect').options).find((o) => o.value === targetClone.voice_id);
+      if (!opt) {
+        opt = document.createElement('option');
+        opt.value = targetClone.voice_id;
+        opt.textContent = `🎙 ${targetClone.name} (My Cloned Voice)`;
+        $('voiceSelect').prepend(opt);
+      }
+      $('voiceSelect').value = targetClone.voice_id;
+      updateQuickSettingsSummary();
+    }
     switchTab('tts');
     $('ttsText').focus();
   });
@@ -2350,6 +2362,7 @@
       const newVoice = {
         voice_id: data.voice_id,
         name: data.name || voiceName,
+        mode: data.mode || 'acoustic',
         createdAt: new Date().toLocaleTimeString(),
       };
       clonedVoices.unshift(newVoice);
@@ -2357,14 +2370,26 @@
       activeClonedVoice = newVoice;
       renderClonedVoicesList();
 
+      if ($('voiceSelect')) {
+        const opt = document.createElement('option');
+        opt.value = newVoice.voice_id;
+        opt.textContent = `🎙 ${newVoice.name} (My Cloned Voice)`;
+        $('voiceSelect').prepend(opt);
+        $('voiceSelect').value = newVoice.voice_id;
+        updateQuickSettingsSummary();
+      }
+
       $('cloneTestCard')?.classList.remove('hidden');
       if ($('activeCloneNameBadge')) $('activeCloneNameBadge').textContent = newVoice.name;
       if ($('cloneTestText') && !$('cloneTestText').value.trim()) {
         $('cloneTestText').value = 'မင်္ဂလာပါ၊ ဒါက ကျွန်တော့်ရဲ့ ကိုယ်ပိုင် Clone အသံ ဖြစ်ပါတယ်။';
       }
 
-      showAlert(`"${newVoice.name}" Voice Clone ဖန်တီးပြီးပါပြီ! ✅`, 'success');
-      setTimeout(hideAlert, 3500);
+      const msg = data.mode === 'native'
+        ? `"${newVoice.name}" 1:1 ကိုယ်ပိုင် Voice Clone ဖန်တီးပြီးပါပြီ! ✅`
+        : `"${newVoice.name}" အသံနှင့် အနီးစပ်ဆုံး Voice Match ဖန်တီးပြီးပါပြီ! (1:1 အသံအစစ်အတိုင်း Clone ပြုလုပ်ရန် Paid API Key လိုအပ်ပါသည်)`;
+      showAlert(msg, 'success');
+      setTimeout(hideAlert, 5500);
     } catch (err) {
       showAlert(`Voice Clone မအောင်မြင်ပါ: ${err.message}`);
     } finally {

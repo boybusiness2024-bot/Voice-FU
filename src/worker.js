@@ -661,7 +661,9 @@ export default {
 
         const tryEngineATts = async () => {
           if (!engineAKey) return null;
-          let resolvedVoiceId = targetProfile.engine === 'a' ? voiceId : null;
+          let resolvedVoiceId = voiceId.startsWith('el_')
+            ? voiceId.slice(3)
+            : (targetProfile.engine === 'a' ? voiceId : null);
           if (!resolvedVoiceId) resolvedVoiceId = await getFallbackEngineAVoiceId(engineAKey, genderFilter);
           if (!resolvedVoiceId) return null;
 
@@ -701,8 +703,9 @@ export default {
           return null;
         };
 
+        const isElClone = voiceId.startsWith('el_');
         const isBuiltInPersona = JARVIS_1_1_VOICES.some((v) => v.voice_id === voiceId) || voiceId.startsWith('voice_') || voiceId.startsWith('voicekey_') || voiceId.startsWith('vfc_');
-        const preferEngineB = targetProfile.engine === 'b' || isBurmeseOutput || isBuiltInPersona;
+        const preferEngineB = !isElClone && (targetProfile.engine === 'b' || isBurmeseOutput || isBuiltInPersona);
         let ttsResult = preferEngineB ? await tryEngineBTts() : await tryEngineATts();
         if (!ttsResult) ttsResult = preferEngineB ? await tryEngineATts() : await tryEngineBTts();
         if (!ttsResult) return jsonResponse({ error: FRIENDLY_BUSY_MSG }, 503);
@@ -874,15 +877,42 @@ export default {
             }
           }
         } catch {
-          // Fall through to Multimodal Acoustic Voice Profiling
+          // Fall through
         }
 
-        // 2) Multimodal Acoustic Voice Profiling (works on ALL tiers including Free Tier!)
+        // 2) Try ElevenLabs Instant Voice Cloning (if key has voices_write + paid plan)
+        const engineAKey = profiles['jarvis-1.0'].apiKey;
+        if (engineAKey) {
+          try {
+            const wavBytes = base64ToBytes(audioBase64);
+            const fd = new FormData();
+            fd.append('name', displayName);
+            fd.append('files', new Blob([wavBytes], { type: mimeType }), 'voice-sample.wav');
+            fd.append('description', 'Voice FU cloned voice');
+            const elRes = await fetchWithTimeout(`${ENGINE_A_BASE}/voices/add`, {
+              method: 'POST',
+              headers: { 'xi-api-key': engineAKey },
+              body: fd,
+            }, 20000);
+            if (elRes.ok) {
+              const elData = await elRes.json();
+              if (elData.voice_id) {
+                return jsonResponse({ voice_id: `el_${elData.voice_id}`, name: displayName, mode: 'native' });
+              }
+            }
+          } catch {
+            // Fall through to Acoustic Voice Profiling
+          }
+        }
+
+        // 3) Multimodal Acoustic Voice Profiling (Free Tier closest-match approximation)
         const analysisPrompt = [
-          'Analyze the speaker voice in this audio carefully.',
-          'Pick the single closest matching base voice from this exact list:',
-          'Zephyr, Puck, Charon, Kore, Fenrir, Leda, Orus, Aoede, Callirrhoe, Autonoe, Enceladus, Iapetus, Umbriel, Algieba, Despina, Erinome, Algenib, Rasalgethi, Laomedeia, Achernar, Alnilam, Schedar, Gacrux, Pulcherrima, Achird, Zubenelgenubi, Vindemiatrix, Sadachbia, Sadaltager, Sulafat.',
-          'Return ONLY a compact JSON object: {"baseVoice":"<Name>","stylePrompt":"<1 concise sentence describing gender, age, pitch, timbre, warmth, and cadence>"}',
+          'Listen carefully to the human speaker in this audio.',
+          'Determine their exact biological gender (male/female), approximate age (child/young/adult/elderly), vocal pitch (high/medium/low), and speaking tone.',
+          'Pick the SINGLE closest matching base voice from this exact list (you MUST match the speaker gender accurately):',
+          'Female voices: Zephyr (bright young), Kore (clear adult), Leda (young/child), Aoede (warm melodious), Callirrhoe (natural casual), Autonoe (lively), Despina (smooth warm), Erinome (clear), Laomedeia (upbeat young), Achernar (soft gentle), Gacrux (mature), Pulcherrima (confident), Vindemiatrix (soft elderly/gentle), Sulafat (warm elderly/mature).',
+          'Male voices: Puck (upbeat young/boy), Charon (steady adult), Fenrir (energetic young), Orus (firm mature/elderly), Enceladus (breathy mature/elderly), Iapetus (clear adult), Umbriel (friendly young), Algieba (smooth young), Algenib (raspy elderly), Rasalgethi (informative mature), Alnilam (deep firm adult), Schedar (even adult), Achird (friendly/boy), Zubenelgenubi (casual young), Sadachbia (lively young), Sadaltager (narrator adult).',
+          'Return ONLY a compact JSON object: {"baseVoice":"<ExactName>","stylePrompt":"<1 concise sentence matching exact gender, age, pitch, timbre, and pace>"}',
         ].join(' ');
 
         const candidates = getRotatedCandidates('engineB_text', ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest']);
