@@ -1,6 +1,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
 import {
   getAuth,
+  setPersistence,
+  browserLocalPersistence,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
@@ -62,6 +64,7 @@ async function bootstrapFirebase() {
       measurementId: cfg.measurementId || undefined,
     });
     auth = getAuth(app);
+    await setPersistence(auth, browserLocalPersistence).catch(() => {});
     const dbId = (cfg.databaseId || '').trim();
     db = dbId && dbId !== '(default)' ? getFirestore(app, dbId) : getFirestore(app);
     googleProvider = new GoogleAuthProvider();
