@@ -169,6 +169,28 @@
       </div>
     </section>
 
+    <!-- ==================== PANEL 4: PERMANENT AUDIO HISTORY ==================== -->
+    <section id="panelHistory" class="panel" role="tabpanel" aria-labelledby="tabHistory">
+      <div class="card">
+        <div class="card-header">
+          <div class="header-left-group">
+            <h2>အသံဖိုင် မှတ်တမ်းများ <span class="en-hint">Saved Audio History</span></h2>
+            <span id="historyCount" class="badge">0</span>
+            <span id="cloudSyncBadge" class="cloud-badge hidden">✓ Synced</span>
+          </div>
+          <button id="clearAllHistoryBtn" class="btn btn-danger-ghost btn-sm hidden" type="button">
+            🗑 အားလုံးဖျက်မယ်
+          </button>
+        </div>
+        <p class="muted" style="margin-bottom: 14px;">
+          ထုတ်လုပ်ပြီးသား အသံဖိုင်များ၊ ရက်စွဲ၊ အချိန် နှင့် ကြာချိန်အတိအကျကို သင်ကိုယ်တိုင် မဖျက်မချင်း အမြဲတမ်း သိမ်းဆည်းထားပေးပါသည်။
+        </p>
+        <div id="historyList" class="history-list">
+          <p class="empty-state">အသံထုတ်ပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် အမြဲတမ်း ရှိနေပါမည်။</p>
+        </div>
+      </div>
+    </section>
+
     <!-- Header -->
     <header class="topbar">
       <div class="brand">
@@ -337,6 +359,28 @@
       </div>
     </section>
 
+    <!-- ==================== PANEL 4: PERMANENT AUDIO HISTORY ==================== -->
+    <section id="panelHistory" class="panel" role="tabpanel" aria-labelledby="tabHistory">
+      <div class="card">
+        <div class="card-header">
+          <div class="header-left-group">
+            <h2>အသံဖိုင် မှတ်တမ်းများ <span class="en-hint">Saved Audio History</span></h2>
+            <span id="historyCount" class="badge">0</span>
+            <span id="cloudSyncBadge" class="cloud-badge hidden">✓ Synced</span>
+          </div>
+          <button id="clearAllHistoryBtn" class="btn btn-danger-ghost btn-sm hidden" type="button">
+            🗑 အားလုံးဖျက်မယ်
+          </button>
+        </div>
+        <p class="muted" style="margin-bottom: 14px;">
+          ထုတ်လုပ်ပြီးသား အသံဖိုင်များ၊ ရက်စွဲ၊ အချိန် နှင့် ကြာချိန်အတိအကျကို သင်ကိုယ်တိုင် မဖျက်မချင်း အမြဲတမ်း သိမ်းဆည်းထားပေးပါသည်။
+        </p>
+        <div id="historyList" class="history-list">
+          <p class="empty-state">အသံထုတ်ပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် အမြဲတမ်း ရှိနေပါမည်။</p>
+        </div>
+      </div>
+    </section>
+
     <!-- Mode Switcher Tabs (Clean Slide/Nav Bar) -->
     <nav class="tabs tabs-3" role="tablist" aria-label="လုပ်ဆောင်ချက် ရွေးချယ်ရန်">
       <button id="tabTts" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panelTts" type="button">
@@ -363,6 +407,13 @@
           <path d="M22 11h-6" />
         </svg>
         <span>Voice Clone <small>(အသံပွား)</small></span>
+      </button>
+      <button id="tabHistory" class="tab-btn" role="tab" aria-selected="false" aria-controls="panelHistory" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+        <span>History <small>(မှတ်တမ်း <span id="historyTabBadge">0</span>)</small></span>
       </button>
     </nav>
 
@@ -476,23 +527,6 @@
             <div id="spokenTextNotice" class="translated-notice hidden"></div>
             <canvas id="ttsVisualizer" class="visualizer" height="64"></canvas>
             <audio id="ttsAudio" class="audio-player" controls></audio>
-          </div>
-
-          <!-- Session / Cloud History -->
-          <div class="card">
-            <div class="card-header">
-              <div class="header-left-group">
-                <h2>မှတ်တမ်း <span class="en-hint">History</span></h2>
-                <span id="historyCount" class="badge">0</span>
-                <span id="cloudSyncBadge" class="cloud-badge hidden">✓ Synced</span>
-              </div>
-              <button id="clearAllHistoryBtn" class="btn btn-danger-ghost btn-sm hidden" type="button">
-                🗑 အားလုံးဖျက်မယ်
-              </button>
-            </div>
-            <div id="historyList" class="history-list">
-              <p class="empty-state">အသံပြောင်းပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် ပေါ်လာပါမည်။</p>
-            </div>
           </div>
 
           <!-- Saved Scripts -->
@@ -839,6 +873,28 @@
       </div>
     </section>
 
+    <!-- ==================== PANEL 4: PERMANENT AUDIO HISTORY ==================== -->
+    <section id="panelHistory" class="panel" role="tabpanel" aria-labelledby="tabHistory">
+      <div class="card">
+        <div class="card-header">
+          <div class="header-left-group">
+            <h2>အသံဖိုင် မှတ်တမ်းများ <span class="en-hint">Saved Audio History</span></h2>
+            <span id="historyCount" class="badge">0</span>
+            <span id="cloudSyncBadge" class="cloud-badge hidden">✓ Synced</span>
+          </div>
+          <button id="clearAllHistoryBtn" class="btn btn-danger-ghost btn-sm hidden" type="button">
+            🗑 အားလုံးဖျက်မယ်
+          </button>
+        </div>
+        <p class="muted" style="margin-bottom: 14px;">
+          ထုတ်လုပ်ပြီးသား အသံဖိုင်များ၊ ရက်စွဲ၊ အချိန် နှင့် ကြာချိန်အတိအကျကို သင်ကိုယ်တိုင် မဖျက်မချင်း အမြဲတမ်း သိမ်းဆည်းထားပေးပါသည်။
+        </p>
+        <div id="historyList" class="history-list">
+          <p class="empty-state">အသံထုတ်ပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် အမြဲတမ်း ရှိနေပါမည်။</p>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== PANEL 2: SPEECH TO TEXT ==================== -->
     <section id="panelStt" class="panel" role="tabpanel" aria-labelledby="tabStt">
       <div class="grid-2">
@@ -1130,6 +1186,28 @@
             </div>
           </div>
         </aside>
+      </div>
+    </section>
+
+    <!-- ==================== PANEL 4: PERMANENT AUDIO HISTORY ==================== -->
+    <section id="panelHistory" class="panel" role="tabpanel" aria-labelledby="tabHistory">
+      <div class="card">
+        <div class="card-header">
+          <div class="header-left-group">
+            <h2>အသံဖိုင် မှတ်တမ်းများ <span class="en-hint">Saved Audio History</span></h2>
+            <span id="historyCount" class="badge">0</span>
+            <span id="cloudSyncBadge" class="cloud-badge hidden">✓ Synced</span>
+          </div>
+          <button id="clearAllHistoryBtn" class="btn btn-danger-ghost btn-sm hidden" type="button">
+            🗑 အားလုံးဖျက်မယ်
+          </button>
+        </div>
+        <p class="muted" style="margin-bottom: 14px;">
+          ထုတ်လုပ်ပြီးသား အသံဖိုင်များ၊ ရက်စွဲ၊ အချိန် နှင့် ကြာချိန်အတိအကျကို သင်ကိုယ်တိုင် မဖျက်မချင်း အမြဲတမ်း သိမ်းဆည်းထားပေးပါသည်။
+        </p>
+        <div id="historyList" class="history-list">
+          <p class="empty-state">အသံထုတ်ပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် အမြဲတမ်း ရှိနေပါမည်။</p>
+        </div>
       </div>
     </section>
 

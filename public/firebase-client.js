@@ -306,7 +306,7 @@ window.VoiceFUAuth = {
     const q = query(
       collection(db, 'users', uid, 'history'),
       orderBy('createdAt', 'desc'),
-      limit(50)
+      limit(200)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
@@ -325,6 +325,9 @@ window.VoiceFUAuth = {
         language: data.language || '',
         speed: Number(data.speed) || 1.0,
         effectPreset: data.effectPreset || 'none',
+        createdAtMs: ts.getTime(),
+        dateStr: ts.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: '2-digit' }),
+        timeStr: ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
         time: ts.toLocaleTimeString(),
       };
     });

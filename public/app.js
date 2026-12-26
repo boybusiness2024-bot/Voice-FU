@@ -94,20 +94,25 @@
     const isTts = mode === 'tts';
     const isStt = mode === 'stt';
     const isClone = mode === 'clone';
+    const isHistory = mode === 'history';
     $('tabTts').classList.toggle('active', isTts);
     $('tabTts').setAttribute('aria-selected', String(isTts));
     $('tabStt').classList.toggle('active', isStt);
     $('tabStt').setAttribute('aria-selected', String(isStt));
     $('tabClone')?.classList.toggle('active', isClone);
     $('tabClone')?.setAttribute('aria-selected', String(isClone));
+    $('tabHistory')?.classList.toggle('active', isHistory);
+    $('tabHistory')?.setAttribute('aria-selected', String(isHistory));
     $('panelTts').classList.toggle('active', isTts);
     $('panelStt').classList.toggle('active', isStt);
     $('panelClone')?.classList.toggle('active', isClone);
+    $('panelHistory')?.classList.toggle('active', isHistory);
   }
 
   $('tabTts').addEventListener('click', () => switchTab('tts'));
   $('tabStt').addEventListener('click', () => switchTab('stt'));
   $('tabClone')?.addEventListener('click', () => switchTab('clone'));
+  $('tabHistory')?.addEventListener('click', () => switchTab('history'));
 
   // ==================== JARVIS FLASH MODELS ====================
   async function loadProfiles() {
@@ -913,8 +918,10 @@
       drawStaticBars($('ttsVisualizer'));
       audio.play().catch(() => {});
 
-      addHistoryItem({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      const now = new Date();
+      const durationStr = await measureAudioDuration(blob);
+      await addHistoryItem({
+        id: `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
         type: 'tts',
         text: wasTranslated ? `${text} → ${spokenText}` : text,
         spokenText,
@@ -929,7 +936,10 @@
         ext,
         blob,
         url,
-        time: new Date().toLocaleTimeString(),
+        createdAtMs: now.getTime(),
+        dateStr: now.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: '2-digit' }),
+        timeStr: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        durationStr,
       });
     } catch (err) {
       ttsProgress.fail();
@@ -941,8 +951,119 @@
     }
   });
 
+  // ==================== PERMANENT AUDIO HISTORY (INDEXEDDB + FIRESTORE) ====================
+  const HISTORY_DB_NAME = 'VoiceFU_History_DB';
+  const HISTORY_STORE_NAME = 'audio_history';
+
+  function openHistoryDB() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unsupported'));
+      const req = indexedDB.open(HISTORY_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(HISTORY_STORE_NAME)) {
+          db.createObjectStore(HISTORY_STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbPutHistory(record) {
+    try {
+      const db = await openHistoryDB();
+      const tx = db.transaction(HISTORY_STORE_NAME, 'readwrite');
+      const { url, ...storable } = record;
+      tx.objectStore(HISTORY_STORE_NAME).put(storable);
+      await new Promise((res, rej) => {
+        tx.oncomplete = res;
+        tx.onerror = rej;
+      });
+      db.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  async function idbGetAllHistory() {
+    try {
+      const db = await openHistoryDB();
+      const tx = db.transaction(HISTORY_STORE_NAME, 'readonly');
+      const req = tx.objectStore(HISTORY_STORE_NAME).getAll();
+      const rows = await new Promise((res, rej) => {
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = rej;
+      });
+      db.close();
+      return rows
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+        .map((r) => ({
+          ...r,
+          url: r.blob ? URL.createObjectURL(r.blob) : null,
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  async function idbDeleteHistory(id) {
+    try {
+      const db = await openHistoryDB();
+      const tx = db.transaction(HISTORY_STORE_NAME, 'readwrite');
+      tx.objectStore(HISTORY_STORE_NAME).delete(id);
+      await new Promise((res, rej) => {
+        tx.oncomplete = res;
+        tx.onerror = rej;
+      });
+      db.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  async function idbClearHistory() {
+    try {
+      const db = await openHistoryDB();
+      const tx = db.transaction(HISTORY_STORE_NAME, 'readwrite');
+      tx.objectStore(HISTORY_STORE_NAME).clear();
+      await new Promise((res, rej) => {
+        tx.oncomplete = res;
+        tx.onerror = rej;
+      });
+      db.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  function measureAudioDuration(blob) {
+    return new Promise((resolve) => {
+      try {
+        const tmpUrl = URL.createObjectURL(blob);
+        const audio = new Audio();
+        audio.preload = 'metadata';
+        audio.onloadedmetadata = () => {
+          const sec = Number.isFinite(audio.duration) ? Math.round(audio.duration) : 0;
+          URL.revokeObjectURL(tmpUrl);
+          const m = String(Math.floor(sec / 60)).padStart(2, '0');
+          const s = String(sec % 60).padStart(2, '0');
+          resolve(`${m}:${s}`);
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(tmpUrl);
+          resolve('00:00');
+        };
+        audio.src = tmpUrl;
+      } catch {
+        resolve('00:00');
+      }
+    });
+  }
+
   function renderHistory() {
     $('historyCount').textContent = String(historyItems.length);
+    if ($('historyTabBadge')) $('historyTabBadge').textContent = String(historyItems.length);
     const clearAllBtn = $('clearAllHistoryBtn');
     clearAllBtn.classList.toggle('hidden', historyItems.length === 0);
 
@@ -950,11 +1071,11 @@
     list.innerHTML = '';
 
     if (!historyItems.length) {
-      list.innerHTML = '<p class="empty-state">အသံပြောင်းပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် ပေါ်လာပါမည်။</p>';
+      list.innerHTML = '<p class="empty-state">အသံထုတ်ပြီးသား မှတ်တမ်းများ ဒီနေရာတွင် အမြဲတမ်း ရှိနေပါမည်။</p>';
       return;
     }
 
-    for (const h of historyItems.slice(0, 20)) {
+    for (const h of historyItems) {
       const row = document.createElement('div');
       row.className = 'history-item';
 
@@ -968,10 +1089,35 @@
 
       const meta = document.createElement('div');
       meta.className = 'history-meta';
-      meta.textContent = `${h.profileName} • ${h.voiceName} • ${h.time}`;
+      meta.textContent = `${h.profileName || 'Jarlab Voice'} • ${h.voiceName || 'Voice'}`;
+
+      const pills = document.createElement('div');
+      pills.className = 'history-meta-pills';
+      const dStr = h.dateStr || '';
+      const tStr = h.timeStr || h.time || '';
+      const durStr = h.durationStr || '';
+      if (dStr) {
+        const dp = document.createElement('span');
+        dp.className = 'h-pill';
+        dp.textContent = `📅 ${dStr}`;
+        pills.appendChild(dp);
+      }
+      if (tStr) {
+        const tp = document.createElement('span');
+        tp.className = 'h-pill h-pill-time';
+        tp.textContent = `🕒 ${tStr}`;
+        pills.appendChild(tp);
+      }
+      if (durStr) {
+        const durp = document.createElement('span');
+        durp.className = 'h-pill h-pill-dur';
+        durp.textContent = `⏱ ${durStr}`;
+        pills.appendChild(durp);
+      }
 
       info.appendChild(txt);
       info.appendChild(meta);
+      info.appendChild(pills);
 
       const actions = document.createElement('div');
       actions.className = 'history-actions';
@@ -984,10 +1130,11 @@
       playBtn.addEventListener('click', () => {
         if (h.url) {
           currentAudioBlob = h.blob;
-          currentAudioExt = h.ext;
+          currentAudioExt = h.ext || 'wav';
           $('ttsOutputCard').classList.remove('hidden');
           $('ttsAudio').src = h.url;
           applyLiveAudioEffects();
+          switchTab('tts');
           $('ttsAudio').play().catch(() => {});
         } else {
           $('ttsText').value = h.text;
@@ -1003,7 +1150,7 @@
         const dl = document.createElement('a');
         dl.className = 'btn btn-ghost btn-sm';
         dl.href = h.url;
-        dl.download = `voice-fu-${Date.now()}.${h.ext}`;
+        dl.download = `voice-fu-${h.createdAtMs || Date.now()}.${h.ext || 'wav'}`;
         dl.textContent = '↓';
         dl.title = 'ဒေါင်းလုဒ်';
         actions.appendChild(dl);
@@ -1016,6 +1163,7 @@
       delBtn.title = 'ဖျက်ရန်';
       delBtn.addEventListener('click', async () => {
         if (h.url) URL.revokeObjectURL(h.url);
+        await idbDeleteHistory(h.id);
         if (currentUser && h.cloudId && window.VoiceFUAuth) {
           window.VoiceFUAuth.deleteHistory(currentUser.uid, h.cloudId).catch(() => {});
         }
@@ -1031,26 +1179,41 @@
     }
   }
 
-  function addHistoryItem(item) {
+  async function addHistoryItem(item) {
     historyItems.unshift(item);
     renderHistory();
+    await idbPutHistory(item);
     if (currentUser && window.VoiceFUAuth) {
       window.VoiceFUAuth.saveHistory(currentUser.uid, item)
-        .then((cloudId) => {
-          if (cloudId) item.cloudId = cloudId;
+        .then(async (cloudId) => {
+          if (cloudId) {
+            item.cloudId = cloudId;
+            await idbPutHistory(item);
+          }
         })
         .catch(() => {});
     }
   }
 
-  $('clearAllHistoryBtn').addEventListener('click', () => {
+  $('clearAllHistoryBtn').addEventListener('click', async () => {
     for (const h of historyItems) {
       if (h.url) URL.revokeObjectURL(h.url);
     }
     historyItems = [];
     renderHistory();
+    await idbClearHistory();
     if (currentUser && window.VoiceFUAuth) {
       window.VoiceFUAuth.clearHistory(currentUser.uid).catch(() => {});
+    }
+  });
+
+  // Load permanently saved audio history from IndexedDB on startup
+  idbGetAllHistory().then((savedRows) => {
+    if (savedRows.length) {
+      const existingIds = new Set(historyItems.map((x) => x.id));
+      const newOnes = savedRows.filter((r) => !existingIds.has(r.id));
+      historyItems = [...historyItems, ...newOnes].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      renderHistory();
     }
   });
 
@@ -1877,9 +2040,11 @@
           applyAvatarToUI(currentUserProfile.displayName || displayName, currentUserProfile.photoURL || user.photoURL || '');
           updateProfilePlanAndCard();
 
-          const mappedCloud = cloudHist.map((c) => ({ ...c, cloudId: c.id }));
-          const localOnly = historyItems.filter((h) => !h.fromCloud);
-          historyItems = [...localOnly, ...mappedCloud];
+          const existingCloudIds = new Set(historyItems.map((h) => h.cloudId).filter(Boolean));
+          const mappedCloud = cloudHist
+            .filter((c) => !existingCloudIds.has(c.id))
+            .map((c) => ({ ...c, cloudId: c.id }));
+          historyItems = [...historyItems, ...mappedCloud].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
           renderHistory();
 
           savedScripts = storeData.scripts || [];
@@ -2240,6 +2405,8 @@
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || 'အသံထုတ်၍ မရပါ။');
       }
+      const contentType = res.headers.get('content-type') || 'audio/wav';
+      const ext = contentType.includes('mpeg') ? 'mp3' : 'wav';
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const audio = $('cloneOutputAudio');
@@ -2248,6 +2415,28 @@
         audio.classList.remove('hidden');
         audio.play().catch(() => {});
       }
+      const now = new Date();
+      const durationStr = await measureAudioDuration(blob);
+      await addHistoryItem({
+        id: `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
+        type: 'tts',
+        text,
+        spokenText: text,
+        translated: false,
+        profileName: 'Voice Clone',
+        voiceName: activeClonedVoice.name,
+        emotion: 'neutral',
+        language: $('cloneTestLangSelect')?.value || '',
+        speed: 1.0,
+        effectPreset: 'none',
+        ext,
+        blob,
+        url,
+        createdAtMs: now.getTime(),
+        dateStr: now.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: '2-digit' }),
+        timeStr: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        durationStr,
+      });
     } catch (err) {
       showAlert(err.message);
     } finally {
