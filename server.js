@@ -722,6 +722,39 @@ async function parseErrorMessage(upstreamRes, profileName) {
   }
 }
 
+const VALID_STUDIO_VOICES = new Set([
+  'Zephyr','Puck','Charon','Kore','Fenrir','Leda','Orus','Aoede','Callirrhoe','Autonoe',
+  'Enceladus','Iapetus','Umbriel','Algieba','Despina','Erinome','Algenib','Rasalgethi',
+  'Laomedeia','Achernar','Alnilam','Schedar','Gacrux','Pulcherrima','Achird',
+  'Zubenelgenubi','Vindemiatrix','Sadachbia','Sadaltager','Sulafat',
+]);
+
+function encodeClonedVoiceToken(baseVoice, stylePrompt) {
+  const cleanBase = VALID_STUDIO_VOICES.has(baseVoice) ? baseVoice : 'Kore';
+  const cleanStyle = String(stylePrompt || 'natural speaking voice').slice(0, 180);
+  const b64 = Buffer.from(cleanStyle, 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return `vfc_${cleanBase}_${b64}`;
+}
+
+function decodeClonedVoiceToken(voiceId) {
+  if (!String(voiceId || '').startsWith('vfc_')) return null;
+  const parts = String(voiceId).split('_');
+  if (parts.length < 3) return null;
+  const baseVoice = VALID_STUDIO_VOICES.has(parts[1]) ? parts[1] : 'Kore';
+  const b64 = parts.slice(2).join('_').replace(/-/g, '+').replace(/_/g, '/');
+  try {
+    const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+    const stylePrompt = Buffer.from(b64 + pad, 'base64').toString('utf8');
+    return { baseVoice, stylePrompt };
+  } catch {
+    return { baseVoice, stylePrompt: 'natural speaking voice' };
+  }
+}
+
 function containsBurmese(text) {
   return /[\u1000-\u109F\uAA60-\uAA7F]/.test(String(text || ''));
 }
@@ -847,16 +880,10 @@ function pcmToWav(pcmBuffer, sampleRate = 24000, channels = 1, bitDepth = 16) {
 }
 
 async function callEngineB(modelId, apiKey, payload, profileName) {
-  const isExpressKey = apiKey.startsWith('AQ.');
-  const endpoints = isExpressKey
-    ? [
-        `${ENGINE_B_EXPRESS}/${encodeURIComponent(modelId)}:generateContent`,
-        `${ENGINE_B_FALLBACK}/${encodeURIComponent(modelId)}:generateContent`,
-      ]
-    : [
-        `${ENGINE_B_FALLBACK}/${encodeURIComponent(modelId)}:generateContent`,
-        `${ENGINE_B_EXPRESS}/${encodeURIComponent(modelId)}:generateContent`,
-      ];
+  const endpoints = [
+    `${ENGINE_B_FALLBACK}/${encodeURIComponent(modelId)}:generateContent`,
+    `${ENGINE_B_EXPRESS}/${encodeURIComponent(modelId)}:generateContent`,
+  ];
 
   let lastStatus = 502;
   let lastErrMsg = '';
@@ -1040,20 +1067,29 @@ async function handleApi(req, res, parsedUrl) {
         const engineBKey = PROFILES['jarvis-1.1']?.apiKey;
         if (!engineBKey) return null;
 
-        const isClonedVoice = voiceId.startsWith('voice_') || voiceId.startsWith('voicekey_');
+        const isNativeClonedVoice = voiceId.startsWith('voice_') || voiceId.startsWith('voicekey_');
+        const acousticClone = decodeClonedVoiceToken(voiceId);
         const persona = targetProfile.engine === 'b'
           ? (JARVIS_1_1_VOICES.find((v) => v.voice_id === voiceId) || pickPersonaForFilters(genderFilter, ageFilter))
           : pickPersonaForFilters(genderFilter, ageFilter);
-        const targetVoice = isClonedVoice ? voiceId : persona.internalVoice;
+        const targetVoice = isNativeClonedVoice
+          ? voiceId
+          : acousticClone
+            ? acousticClone.baseVoice
+            : persona.internalVoice;
         const langName = LANGUAGE_NAMES[languageCode] || (isBurmeseOutput ? 'Burmese (Myanmar)' : '');
 
         const styleParts = [
-          isClonedVoice ? 'natural speaking voice matching the speaker' : persona.personaPrompt.replace(/^Speak as\s+/i, '').replace(/\.$/, ''),
+          isNativeClonedVoice
+            ? 'natural speaking voice matching the speaker'
+            : acousticClone
+              ? acousticClone.stylePrompt
+              : persona.personaPrompt.replace(/^Speak as\s+/i, '').replace(/\.$/, ''),
           emotionCfg.prompt.replace(/^Deliver\s+/i, '').replace(/\.$/, ''),
           langName && langName !== 'Auto-detect' ? `speaking ${langName} with native pronunciation` : '',
         ].filter(Boolean);
 
-        const candidates = isClonedVoice
+        const candidates = isNativeClonedVoice
           ? ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview']
           : getRotatedCandidates('engineB_tts', MODEL_POOLS.engineB_tts);
 
@@ -1208,7 +1244,7 @@ async function handleApi(req, res, parsedUrl) {
       };
 
       // Choose primary & failover engine seamlessly
-      const isBuiltInPersona = JARVIS_1_1_VOICES.some((v) => v.voice_id === voiceId) || voiceId.startsWith('voice_') || voiceId.startsWith('voicekey_');
+      const isBuiltInPersona = JARVIS_1_1_VOICES.some((v) => v.voice_id === voiceId) || voiceId.startsWith('voice_') || voiceId.startsWith('voicekey_') || voiceId.startsWith('vfc_');
       const preferEngineB = targetProfile.engine === 'b' || isBurmeseOutput || isBuiltInPersona;
       let ttsResult = preferEngineB ? await tryEngineBTts() : await tryEngineATts();
       if (!ttsResult) {
@@ -1394,56 +1430,86 @@ async function handleApi(req, res, parsedUrl) {
         return sendJson(res, 400, { error: 'Voice Clone ပြုလုပ်ရန် အသံဖိုင် (သို့) အသံသွင်းချက် ထည့်သွင်းပေးပါ။' });
       }
 
-      const cloneModels = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
-      let lastErr = FRIENDLY_BUSY_MSG;
-
-      for (const cloneModel of cloneModels) {
-        try {
-          const upstream = await fetchWithTimeout(
-            ENGINE_B_VOICES_URL,
-            {
-              method: 'POST',
-              headers: { 'x-goog-api-key': engineBKey, 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                store: false,
-                voice: {
-                  model: cloneModel,
-                  type: 'replicated',
-                  display_name: displayName,
-                  replicated: {
-                    source_audio: { mime_type: mimeType, data: audioBase64 },
-                    consent_audio: { mime_type: consentMimeType, data: consentBase64 },
-                  },
+      // 1) Try native Gemini Voice Replication (works automatically on Paid Tier 1+ keys)
+      try {
+        const upstream = await fetchWithTimeout(
+          ENGINE_B_VOICES_URL,
+          {
+            method: 'POST',
+            headers: { 'x-goog-api-key': engineBKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              store: false,
+              voice: {
+                model: 'gemini-3.8-flash-tts',
+                type: 'replicated',
+                display_name: displayName,
+                replicated: {
+                  source_audio: { mime_type: mimeType, data: audioBase64 },
+                  consent_audio: { mime_type: consentMimeType, data: consentBase64 },
                 },
-              }),
-            },
-            45000
-          );
-
-          if (!upstream.ok) {
-            markModelCooldown(cloneModel, upstream.status);
-            const errText = await upstream.text();
-            if (upstream.status === 400 && /short|duration|length|second|audio/i.test(errText)) {
-              lastErr = 'အသံသွင်းချက် တိုလွန်းနေပါသည်။ အနည်းဆုံး ၅ စက္ကန့်မှ ၁၅ စက္ကန့်ခန့် ကြည်လင်စွာ ပြော၍ ပြန်ကြိုးစားပေးပါ။';
-            }
-            continue;
-          }
-
+              },
+            }),
+          },
+          20000
+        );
+        if (upstream.ok) {
           const data = await upstream.json();
           const voiceKey = data.key || data.id || data.name;
-          if (!voiceKey) continue;
+          if (voiceKey) {
+            return sendJson(res, 200, { voice_id: voiceKey, name: displayName, mode: 'native', expire_time: data.expire_time || null });
+          }
+        }
+      } catch {
+        // Fall through to Multimodal Acoustic Voice Profiling
+      }
 
+      // 2) Multimodal Acoustic Voice Profiling (works on ALL tiers including Free Tier!)
+      const analysisPrompt = [
+        'Analyze the speaker voice in this audio carefully.',
+        'Pick the single closest matching base voice from this exact list:',
+        'Zephyr, Puck, Charon, Kore, Fenrir, Leda, Orus, Aoede, Callirrhoe, Autonoe, Enceladus, Iapetus, Umbriel, Algieba, Despina, Erinome, Algenib, Rasalgethi, Laomedeia, Achernar, Alnilam, Schedar, Gacrux, Pulcherrima, Achird, Zubenelgenubi, Vindemiatrix, Sadachbia, Sadaltager, Sulafat.',
+        'Return ONLY a compact JSON object: {"baseVoice":"<Name>","stylePrompt":"<1 concise sentence describing gender, age, pitch, timbre, warmth, and cadence>"}',
+      ].join(' ');
+
+      const candidates = getRotatedCandidates('engineB_text', ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest']);
+      for (const candidateModel of candidates) {
+        try {
+          const upstream = await callEngineB(
+            candidateModel,
+            engineBKey,
+            {
+              contents: [{
+                role: 'user',
+                parts: [
+                  { text: analysisPrompt },
+                  { inlineData: { mimeType, data: audioBase64 } },
+                ],
+              }],
+              generationConfig: { temperature: 0.1 },
+            },
+            'Jarlab Flash'
+          );
+          const data = await upstream.json();
+          const rawText = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+          if (!rawText) continue;
+          const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+          const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+          const baseVoice = VALID_STUDIO_VOICES.has(parsed.baseVoice) ? parsed.baseVoice : 'Kore';
+          const stylePrompt = String(parsed.stylePrompt || 'natural expressive speaking voice').trim();
+          const voiceToken = encodeClonedVoiceToken(baseVoice, stylePrompt);
           return sendJson(res, 200, {
-            voice_id: voiceKey,
+            voice_id: voiceToken,
             name: displayName,
-            expire_time: data.expire_time || null,
+            mode: 'acoustic',
+            baseVoice,
+            stylePrompt,
           });
-        } catch {
-          markModelCooldown(cloneModel, 502);
+        } catch (e) {
+          markModelCooldown(candidateModel, e.status || 500);
         }
       }
 
-      return sendJson(res, 502, { error: lastErr });
+      return sendJson(res, 502, { error: FRIENDLY_BUSY_MSG });
     } catch {
       return sendJson(res, 500, { error: FRIENDLY_BUSY_MSG });
     }
