@@ -6,6 +6,7 @@
   let currentUserProfile = null;
   let draftPhotoURL = '';
   let savedScripts = [];
+  let clonedVoices = [];
   let profiles = [];
   let activeProfileId = 'jarvis-1.1';
   let allVoices = [];
@@ -91,16 +92,22 @@
   // Tabs
   function switchTab(mode) {
     const isTts = mode === 'tts';
+    const isStt = mode === 'stt';
+    const isClone = mode === 'clone';
     $('tabTts').classList.toggle('active', isTts);
     $('tabTts').setAttribute('aria-selected', String(isTts));
-    $('tabStt').classList.toggle('active', !isTts);
-    $('tabStt').setAttribute('aria-selected', String(!isTts));
+    $('tabStt').classList.toggle('active', isStt);
+    $('tabStt').setAttribute('aria-selected', String(isStt));
+    $('tabClone')?.classList.toggle('active', isClone);
+    $('tabClone')?.setAttribute('aria-selected', String(isClone));
     $('panelTts').classList.toggle('active', isTts);
-    $('panelStt').classList.toggle('active', !isTts);
+    $('panelStt').classList.toggle('active', isStt);
+    $('panelClone')?.classList.toggle('active', isClone);
   }
 
   $('tabTts').addEventListener('click', () => switchTab('tts'));
   $('tabStt').addEventListener('click', () => switchTab('stt'));
+  $('tabClone')?.addEventListener('click', () => switchTab('clone'));
 
   // ==================== JARVIS FLASH MODELS ====================
   async function loadProfiles() {
@@ -241,6 +248,13 @@
     const voiceLabel = document.querySelector('label[for="voiceSelect"]');
     if (voiceLabel) {
       voiceLabel.textContent = `အသံ ရွေးချယ်ပါ (Voice — ${filteredVoices.length} မျိုး)`;
+    }
+
+    for (const cv of clonedVoices) {
+      const opt = document.createElement('option');
+      opt.value = cv.voice_id;
+      opt.textContent = `🎙 ${cv.name} (My Cloned Voice)`;
+      select.appendChild(opt);
     }
 
     for (const v of filteredVoices) {
@@ -1233,6 +1247,8 @@
       });
       const lang = $('sttLanguageSelect').value;
       if (lang) params.set('language_code', lang);
+      const outLang = $('sttOutputLanguageSelect')?.value;
+      if (outLang) params.set('output_language', outLang);
 
       const res = await fetch(`/api/stt?${params.toString()}`, {
         method: 'POST',
@@ -1886,6 +1902,378 @@
   } else {
     window.addEventListener('voicefu-firebase-ready', initFirebaseAuthListener, { once: true });
   }
+
+  // ==================== VOICE CLONE ====================
+  let cloneAudioBlob = null;
+  let cloneAudioUrl = null;
+  let cloneRecorder = null;
+  let cloneChunks = [];
+  let cloneStream = null;
+  let cloneInterval = null;
+  let cloneSeconds = 0;
+  let cloneAnimFrame = null;
+  let cloneMicCtx = null;
+  let activeClonedVoice = null;
+
+  try {
+    clonedVoices = JSON.parse(localStorage.getItem('voicefu_cloned_voices') || '[]');
+    if (!Array.isArray(clonedVoices)) clonedVoices = [];
+  } catch {
+    clonedVoices = [];
+  }
+
+  function saveClonedVoicesToStorage() {
+    try {
+      localStorage.setItem('voicefu_cloned_voices', JSON.stringify(clonedVoices.slice(0, 15)));
+    } catch {
+      // ignore
+    }
+  }
+
+  function renderClonedVoicesList() {
+    const countEl = $('cloneCount');
+    const listEl = $('cloneList');
+    if (!countEl || !listEl) return;
+
+    countEl.textContent = String(clonedVoices.length);
+    listEl.innerHTML = '';
+
+    if (!clonedVoices.length) {
+      listEl.innerHTML = '<p class="empty-state">Voice Clone ဖန်တီးပြီးပါက ဒီနေရာတွင် ပေါ်လာပြီး TTS တွင် တိုက်ရိုက် ရွေးချယ်အသုံးပြုနိုင်ပါမည်။</p>';
+      return;
+    }
+
+    for (const cv of clonedVoices) {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+
+      const info = document.createElement('div');
+      info.style.minWidth = '0';
+      info.style.flex = '1';
+
+      const title = document.createElement('div');
+      title.className = 'history-text';
+      title.textContent = `🎙 ${cv.name}`;
+
+      const meta = document.createElement('div');
+      meta.className = 'history-meta';
+      meta.textContent = cv.createdAt ? `ဖန်တီးချိန်: ${cv.createdAt}` : 'Cloned Voice';
+
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'history-actions';
+
+      const useBtn = document.createElement('button');
+      useBtn.className = 'btn btn-secondary btn-sm';
+      useBtn.type = 'button';
+      useBtn.textContent = 'သုံးမယ်';
+      useBtn.addEventListener('click', () => {
+        activeClonedVoice = cv;
+        $('cloneTestCard')?.classList.remove('hidden');
+        if ($('activeCloneNameBadge')) $('activeCloneNameBadge').textContent = cv.name;
+        if ($('voiceSelect')) {
+          let opt = Array.from($('voiceSelect').options).find((o) => o.value === cv.voice_id);
+          if (!opt) {
+            opt = document.createElement('option');
+            opt.value = cv.voice_id;
+            opt.textContent = `🎙 ${cv.name} (My Cloned Voice)`;
+            $('voiceSelect').prepend(opt);
+          }
+          $('voiceSelect').value = cv.voice_id;
+          updateQuickSettingsSummary();
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-danger-ghost btn-sm';
+      delBtn.type = 'button';
+      delBtn.textContent = '🗑';
+      delBtn.addEventListener('click', () => {
+        clonedVoices = clonedVoices.filter((x) => x.voice_id !== cv.voice_id);
+        saveClonedVoicesToStorage();
+        renderClonedVoicesList();
+      });
+
+      actions.appendChild(useBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(info);
+      row.appendChild(actions);
+      listEl.appendChild(row);
+    }
+  }
+
+  function setCloneAudio(blob, filename) {
+    if (cloneAudioUrl) URL.revokeObjectURL(cloneAudioUrl);
+    cloneAudioBlob = blob;
+    cloneAudioUrl = URL.createObjectURL(blob);
+    if ($('cloneFileName')) $('cloneFileName').textContent = `${filename} (${(blob.size / 1024).toFixed(1)} KB)`;
+    if ($('cloneAudioPreview')) $('cloneAudioPreview').src = cloneAudioUrl;
+    $('clonePreviewBox')?.classList.remove('hidden');
+    if ($('createCloneBtn')) $('createCloneBtn').disabled = false;
+  }
+
+  function clearCloneAudio() {
+    if (cloneAudioUrl) URL.revokeObjectURL(cloneAudioUrl);
+    cloneAudioBlob = null;
+    cloneAudioUrl = null;
+    if ($('cloneAudioPreview')) $('cloneAudioPreview').src = '';
+    $('clonePreviewBox')?.classList.add('hidden');
+    if ($('cloneFileInput')) $('cloneFileInput').value = '';
+    if ($('createCloneBtn')) $('createCloneBtn').disabled = true;
+  }
+
+  $('clearCloneAudioBtn')?.addEventListener('click', clearCloneAudio);
+
+  const cloneDropZone = $('cloneDropZone');
+  const cloneFileInput = $('cloneFileInput');
+  if (cloneDropZone && cloneFileInput) {
+    cloneDropZone.addEventListener('click', () => cloneFileInput.click());
+    cloneDropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      cloneDropZone.classList.add('dragover');
+    });
+    cloneDropZone.addEventListener('dragleave', () => cloneDropZone.classList.remove('dragover'));
+    cloneDropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      cloneDropZone.classList.remove('dragover');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) setCloneAudio(file, file.name);
+    });
+    cloneFileInput.addEventListener('change', () => {
+      const file = cloneFileInput.files?.[0];
+      if (file) setCloneAudio(file, file.name);
+    });
+  }
+
+  function startCloneMicVisualizer(stream) {
+    try {
+      cloneMicCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = cloneMicCtx.createMediaStreamSource(stream);
+      const analyser = cloneMicCtx.createAnalyser();
+      analyser.fftSize = 128;
+      src.connect(analyser);
+      const canvas = $('cloneMicVisualizer');
+      const ctx = canvas.getContext('2d');
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const draw = () => {
+        const w = (canvas.width = canvas.clientWidth || 260);
+        const h = canvas.height;
+        analyser.getByteFrequencyData(data);
+        ctx.clearRect(0, 0, w, h);
+        const bars = 28;
+        const step = w / bars;
+        ctx.fillStyle = '#a855f7';
+        for (let i = 0; i < bars; i++) {
+          const val = data[i % data.length] / 255;
+          const barH = Math.max(4, val * (h - 8));
+          ctx.fillRect(i * step + 2, (h - barH) / 2, Math.max(2, step - 4), barH);
+        }
+        cloneAnimFrame = requestAnimationFrame(draw);
+      };
+      draw();
+    } catch {
+      // ignore
+    }
+  }
+
+  function stopCloneMicVisualizer() {
+    if (cloneAnimFrame) cancelAnimationFrame(cloneAnimFrame);
+    cloneAnimFrame = null;
+    if (cloneMicCtx) {
+      cloneMicCtx.close().catch(() => {});
+      cloneMicCtx = null;
+    }
+    const canvas = $('cloneMicVisualizer');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  $('cloneRecordBtn')?.addEventListener('click', async () => {
+    hideAlert();
+    if (cloneRecorder && cloneRecorder.state === 'recording') {
+      cloneRecorder.stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showAlert('သင့် Browser သည် Microphone အသံသွင်းခြင်းကို မပံ့ပိုးပါ။');
+      return;
+    }
+    try {
+      cloneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+      cloneRecorder = mimeType ? new MediaRecorder(cloneStream, { mimeType }) : new MediaRecorder(cloneStream);
+      cloneChunks = [];
+      cloneRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) cloneChunks.push(e.data);
+      };
+      cloneRecorder.onstop = () => {
+        clearInterval(cloneInterval);
+        stopCloneMicVisualizer();
+        cloneStream.getTracks().forEach((t) => t.stop());
+        $('cloneRecordBtn').classList.remove('recording');
+        $('cloneRecordStatus').textContent = 'မိုက်ခရိုဖုန်းဖြင့် အသံသွင်းမယ် (5–15s)';
+        const blobType = cloneRecorder.mimeType || 'audio/webm';
+        const blob = new Blob(cloneChunks, { type: blobType });
+        if (blob.size > 0) setCloneAudio(blob, `my-voice-${Date.now()}.webm`);
+      };
+      cloneRecorder.start();
+      cloneSeconds = 0;
+      $('cloneRecordTimer').textContent = '00:00';
+      $('cloneRecordBtn').classList.add('recording');
+      $('cloneRecordStatus').textContent = 'အသံသွင်းနေသည်... (5–15s ပြောပြီး ရပ်ပါ)';
+      startCloneMicVisualizer(cloneStream);
+      cloneInterval = setInterval(() => {
+        cloneSeconds += 1;
+        $('cloneRecordTimer').textContent = formatTime(cloneSeconds);
+      }, 1000);
+    } catch (err) {
+      showAlert(`Microphone ခွင့်ပြုချက် မရရှိပါ: ${err.message}`);
+    }
+  });
+
+  async function blobToWavBase64(blob) {
+    const arr = await blob.arrayBuffer();
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const decoded = await ctx.decodeAudioData(arr.slice(0));
+    ctx.close().catch(() => {});
+    const wavBlob = audioBufferToWavBlob(decoded);
+    const wavBuf = new Uint8Array(await wavBlob.arrayBuffer());
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < wavBuf.length; i += chunk) {
+      bin += String.fromCharCode(...wavBuf.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+
+  $('createCloneBtn')?.addEventListener('click', async () => {
+    hideAlert();
+    if (!requireLoginGate('Voice Clone ပြုလုပ်ရန် Google သို့မဟုတ် Email အကောင့် အရင်ဝင်ပေးပါ။')) return;
+    if (!cloneAudioBlob) {
+      showAlert('Voice Clone ပြုလုပ်ရန် အသံသွင်းပါ သို့မဟုတ် အသံဖိုင် တင်ပေးပါ။');
+      return;
+    }
+    if (!$('cloneConsentToggle')?.checked) {
+      showAlert('Voice Consent အတည်ပြုချက်ကို အမှန်ခြစ်ပေးပါ။');
+      return;
+    }
+
+    const btn = $('createCloneBtn');
+    btn.disabled = true;
+    $('cloneSpinner')?.classList.remove('hidden');
+    if ($('cloneBtnLabel')) $('cloneBtnLabel').textContent = 'Voice Clone ဖန်တီးနေသည်...';
+
+    try {
+      const wavB64 = await blobToWavBase64(cloneAudioBlob);
+      const voiceName = $('cloneVoiceName')?.value.trim() || `My Voice ${clonedVoices.length + 1}`;
+      const res = await fetch('/api/voice-clone', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: voiceName,
+          audioBase64: wavB64,
+          mimeType: 'audio/wav',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Voice Clone မအောင်မြင်ပါ။');
+
+      const newVoice = {
+        voice_id: data.voice_id,
+        name: data.name || voiceName,
+        createdAt: new Date().toLocaleTimeString(),
+      };
+      clonedVoices.unshift(newVoice);
+      saveClonedVoicesToStorage();
+      activeClonedVoice = newVoice;
+      renderClonedVoicesList();
+
+      $('cloneTestCard')?.classList.remove('hidden');
+      if ($('activeCloneNameBadge')) $('activeCloneNameBadge').textContent = newVoice.name;
+      if ($('cloneTestText') && !$('cloneTestText').value.trim()) {
+        $('cloneTestText').value = 'မင်္ဂလာပါ၊ ဒါက ကျွန်တော့်ရဲ့ ကိုယ်ပိုင် Clone အသံ ဖြစ်ပါတယ်။';
+      }
+
+      showAlert(`"${newVoice.name}" Voice Clone ဖန်တီးပြီးပါပြီ! ✅`, 'success');
+      setTimeout(hideAlert, 3500);
+    } catch (err) {
+      showAlert(`Voice Clone မအောင်မြင်ပါ: ${err.message}`);
+    } finally {
+      btn.disabled = !cloneAudioBlob;
+      $('cloneSpinner')?.classList.add('hidden');
+      if ($('cloneBtnLabel')) $('cloneBtnLabel').textContent = '🎙 Voice Clone ဖန်တီးမယ်';
+    }
+  });
+
+  $('speakCloneBtn')?.addEventListener('click', async () => {
+    hideAlert();
+    if (!requireLoginGate('Clone အသံဖြင့် ဖတ်ရန် အကောင့် အရင်ဝင်ပေးပါ။')) return;
+    if (!activeClonedVoice) return;
+    const text = $('cloneTestText')?.value.trim();
+    if (!text) {
+      showAlert('ဖတ်ခိုင်းလိုသော စာသား ရိုက်ထည့်ပေးပါ။');
+      return;
+    }
+
+    const btn = $('speakCloneBtn');
+    btn.disabled = true;
+    $('cloneSpeakSpinner')?.classList.remove('hidden');
+    if ($('cloneSpeakLabel')) $('cloneSpeakLabel').textContent = 'အသံထုတ်နေသည်...';
+
+    try {
+      const res = await fetch('/api/tts?profile=jarvis-1.1', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profile: 'jarvis-1.1',
+          text,
+          voice_id: activeClonedVoice.voice_id,
+          language: $('cloneTestLangSelect')?.value || '',
+          emotion: 'neutral',
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'အသံထုတ်၍ မရပါ။');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = $('cloneOutputAudio');
+      if (audio) {
+        audio.src = url;
+        audio.classList.remove('hidden');
+        audio.play().catch(() => {});
+      }
+    } catch (err) {
+      showAlert(err.message);
+    } finally {
+      btn.disabled = false;
+      $('cloneSpeakSpinner')?.classList.add('hidden');
+      if ($('cloneSpeakLabel')) $('cloneSpeakLabel').textContent = '▶ Clone အသံဖြင့် ဖတ်မယ်';
+    }
+  });
+
+  $('useCloneInTtsBtn')?.addEventListener('click', () => {
+    if (!activeClonedVoice) return;
+    if ($('voiceSelect')) {
+      let opt = Array.from($('voiceSelect').options).find((o) => o.value === activeClonedVoice.voice_id);
+      if (!opt) {
+        opt = document.createElement('option');
+        opt.value = activeClonedVoice.voice_id;
+        opt.textContent = `🎙 ${activeClonedVoice.name} (My Cloned Voice)`;
+        $('voiceSelect').prepend(opt);
+      }
+      $('voiceSelect').value = activeClonedVoice.voice_id;
+      updateQuickSettingsSummary();
+    }
+    switchTab('tts');
+  });
+
+  renderClonedVoicesList();
 
   // ==================== QUICK SETTINGS ICON BAR & 4-TAB SHEET ====================
   function updateQuickSettingsSummary() {

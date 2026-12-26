@@ -31,6 +31,7 @@ const ENGINE_A_BASE = 'https://api.elevenlabs.io/v1';
 const ENGINE_B_EXPRESS = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
 const ENGINE_B_FALLBACK = 'https://generativelanguage.googleapis.com/v1beta/models';
 const ENGINE_B_TTS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const ENGINE_B_VOICES_URL = 'https://generativelanguage.googleapis.com/v1beta/voices';
 const MAX_BODY_BYTES = 25 * 1024 * 1024; // 25 MB
 
 // Internal model mapping — NEVER expose provider names or API keys to the frontend
@@ -554,14 +555,44 @@ function readRawBody(req, maxBytes = MAX_BODY_BYTES) {
 // ==================== SMART ROUND-ROBIN & COOLDOWN POOL ====================
 const MODEL_POOLS = {
   engineB_tts: [
-    'gemini-3.8-flash-lite-tts',
     'gemini-3.8-flash-tts',
+    'gemini-3.8-flash-lite-tts',
     'gemini-3.1-flash-tts-preview',
+    'gemini-2.5-flash-preview-tts',
+    'gemini-2.5-pro-preview-tts',
+  ],
+  engineB_stt: [
+    'gemini-3.8-flash',
+    'gemini-4-hydrogen',
+    'gemini-4-neon',
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-4-helium',
+    'gemini-3.7-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-pro-preview',
+    'gemini-3.1-flash-lite',
+    'gemini-3-flash-preview',
+    'gemini-flash-latest',
+    'gemini-flash-lite-latest',
+    'gemini-pro-latest',
   ],
   engineB_text: [
     'gemini-3.5-flash-lite',
     'gemini-3.8-flash',
+    'gemini-4-hydrogen',
+    'gemini-4-neon',
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-4-helium',
+    'gemini-3.7-flash',
     'gemini-3.6-flash',
+    'gemini-3.5-flash',
+    'gemini-3.1-flash-lite',
+    'gemini-flash-latest',
+    'gemini-flash-lite-latest',
   ],
   engineA_tts: [
     'eleven_multilingual_v2',
@@ -587,6 +618,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 20000) {
 
 const rrCursors = {
   engineB_tts: 0,
+  engineB_stt: 0,
   engineB_text: 0,
   engineB_translate: 0,
   engineA_tts: 0,
@@ -694,13 +726,25 @@ function containsBurmese(text) {
   return /[\u1000-\u109F\uAA60-\uAA7F]/.test(String(text || ''));
 }
 
+function containsDevanagari(text) {
+  return /[\u0900-\u097F]/.test(String(text || ''));
+}
+
+function containsCJK(text) {
+  return /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/.test(String(text || ''));
+}
+
+function containsThai(text) {
+  return /[\u0E00-\u0E7F]/.test(String(text || ''));
+}
+
 function pickPersonaForFilters(genderFilter, ageFilter) {
   const g = genderFilter && genderFilter !== 'all' ? genderFilter : null;
   const a = ageFilter && ageFilter !== 'all' ? ageFilter : null;
   let match = JARVIS_1_1_VOICES.find((v) => (!g || v.gender === g) && (!a || v.age === a));
   if (!match && g) match = JARVIS_1_1_VOICES.find((v) => v.gender === g);
   if (!match && a) match = JARVIS_1_1_VOICES.find((v) => v.age === a);
-  return match || JARVIS_1_1_VOICES.find((v) => v.voice_id === 'adult_female') || JARVIS_1_1_VOICES[0];
+  return match || JARVIS_1_1_VOICES.find((v) => v.voice_id === 'adult_female_pro') || JARVIS_1_1_VOICES[0];
 }
 
 async function translateTextIfNeeded(text, languageCode) {
@@ -708,14 +752,11 @@ async function translateTextIfNeeded(text, languageCode) {
   if (!languageCode || !langName || langName === 'Auto-detect') {
     return { spokenText: text, translated: false };
   }
-  // Skip translation if text is already Burmese and target is Burmese
-  if (languageCode === 'mya' && containsBurmese(text)) {
-    return { spokenText: text, translated: false };
-  }
-  // Skip translation if target is English and text is already pure ASCII Latin
-  if (languageCode === 'eng' && /^[\x00-\x7F]+$/.test(text)) {
-    return { spokenText: text, translated: false };
-  }
+  if (languageCode === 'mya' && containsBurmese(text)) return { spokenText: text, translated: false };
+  if (languageCode === 'hin' && containsDevanagari(text)) return { spokenText: text, translated: false };
+  if (languageCode === 'tha' && containsThai(text)) return { spokenText: text, translated: false };
+  if (['jpn', 'kor', 'zho'].includes(languageCode) && containsCJK(text)) return { spokenText: text, translated: false };
+  if (languageCode === 'eng' && /^[\x00-\x7F]+$/.test(text)) return { spokenText: text, translated: false };
 
   const translatorKey = PROFILES['jarvis-1.1']?.apiKey;
   if (!translatorKey) {
@@ -724,11 +765,13 @@ async function translateTextIfNeeded(text, languageCode) {
 
   try {
     const prompt = [
-      `Translate the following text naturally into ${langName} so it sounds natural when spoken aloud.`,
-      `If the text is already in ${langName}, return it unchanged.`,
-      'Return ONLY the final text with no explanations, labels, or quotation marks.',
+      `Translate the following text accurately and naturally into ${langName} for text-to-speech.`,
+      `Rules:`,
+      `1. Keep the exact meaning. Do NOT add greetings, explanations, labels, or extra sentences.`,
+      `2. If the text is already in ${langName}, return it unchanged.`,
+      `3. Output ONLY the translated text in ${langName}'s native script.`,
       '',
-      text,
+      `Text: ${text}`,
     ].join('\n');
 
     const candidates = getRotatedCandidates('engineB_translate', MODEL_POOLS.engineB_text);
@@ -737,7 +780,7 @@ async function translateTextIfNeeded(text, languageCode) {
         const upstream = await callEngineB(
           candidateModel,
           translatorKey,
-          { contents: [{ role: 'user', parts: [{ text: prompt }] }] },
+          { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1 } },
           'Jarlab Flash'
         );
         const data = await upstream.json();
@@ -997,66 +1040,96 @@ async function handleApi(req, res, parsedUrl) {
         const engineBKey = PROFILES['jarvis-1.1']?.apiKey;
         if (!engineBKey) return null;
 
+        const isClonedVoice = voiceId.startsWith('voice_') || voiceId.startsWith('voicekey_');
         const persona = targetProfile.engine === 'b'
           ? (JARVIS_1_1_VOICES.find((v) => v.voice_id === voiceId) || pickPersonaForFilters(genderFilter, ageFilter))
           : pickPersonaForFilters(genderFilter, ageFilter);
+        const targetVoice = isClonedVoice ? voiceId : persona.internalVoice;
         const langName = LANGUAGE_NAMES[languageCode] || (isBurmeseOutput ? 'Burmese (Myanmar)' : '');
 
         const styleParts = [
-          persona.personaPrompt.replace(/^Speak as\s+/i, '').replace(/\.$/, ''),
+          isClonedVoice ? 'natural speaking voice matching the speaker' : persona.personaPrompt.replace(/^Speak as\s+/i, '').replace(/\.$/, ''),
           emotionCfg.prompt.replace(/^Deliver\s+/i, '').replace(/\.$/, ''),
           langName && langName !== 'Auto-detect' ? `speaking ${langName} with native pronunciation` : '',
         ].filter(Boolean);
 
-        const candidates = getRotatedCandidates('engineB_tts', MODEL_POOLS.engineB_tts);
+        const candidates = isClonedVoice
+          ? ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview']
+          : getRotatedCandidates('engineB_tts', MODEL_POOLS.engineB_tts);
+
         for (const candidateModel of candidates) {
-          const payload = {
-            model: candidateModel,
-            input: [
-              {
-                type: 'user_input',
-                content: [
-                  {
-                    type: 'text',
-                    text: spokenText,
-                    annotations: [{ type: 'speech_metadata', style: styleParts.join('; ') }],
-                  },
-                ],
-              },
-            ],
-            response_format: { type: 'audio' },
-            generation_config: {
-              speech_config: [{ voice: persona.internalVoice }],
-            },
-          };
-
           try {
-            const attempt = await fetchWithTimeout(
-              ENGINE_B_TTS_URL,
-              {
-                method: 'POST',
-                headers: { 'x-goog-api-key': engineBKey, 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-              },
-              45000
-            );
+            let rawBytes = null;
+            let mimeType = 'audio/wav';
 
-            if (!attempt.ok) {
-              markModelCooldown(candidateModel, attempt.status);
-              continue;
+            if (candidateModel.startsWith('gemini-2.5-')) {
+              const attempt = await fetchWithTimeout(
+                `${ENGINE_B_FALLBACK}/${encodeURIComponent(candidateModel)}:generateContent`,
+                {
+                  method: 'POST',
+                  headers: { 'x-goog-api-key': engineBKey, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    contents: [{ role: 'user', parts: [{ text: spokenText }] }],
+                    generationConfig: {
+                      responseModalities: ['AUDIO'],
+                      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: targetVoice } } },
+                    },
+                  }),
+                },
+                45000
+              );
+              if (!attempt.ok) {
+                markModelCooldown(candidateModel, attempt.status);
+                continue;
+              }
+              const data = await attempt.json();
+              const part = (data?.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
+              if (!part) continue;
+              mimeType = part.inlineData.mimeType || 'audio/L16;rate=24000';
+              rawBytes = Buffer.from(part.inlineData.data, 'base64');
+            } else {
+              const attempt = await fetchWithTimeout(
+                ENGINE_B_TTS_URL,
+                {
+                  method: 'POST',
+                  headers: { 'x-goog-api-key': engineBKey, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    model: candidateModel,
+                    input: [
+                      {
+                        type: 'user_input',
+                        content: [
+                          {
+                            type: 'text',
+                            text: spokenText,
+                            annotations: [{ type: 'speech_metadata', style: styleParts.join('; ') }],
+                          },
+                        ],
+                      },
+                    ],
+                    response_format: { type: 'audio' },
+                    generation_config: {
+                      speech_config: [{ voice: targetVoice }],
+                    },
+                  }),
+                },
+                45000
+              );
+              if (!attempt.ok) {
+                markModelCooldown(candidateModel, attempt.status);
+                continue;
+              }
+              const data = await attempt.json();
+              const audioPart = (data.steps || [])
+                .filter((s) => s.type === 'model_output')
+                .flatMap((s) => s.content || [])
+                .filter((c) => c.type === 'audio' && c.data)
+                .pop();
+              if (!audioPart) continue;
+              mimeType = audioPart.mime_type || 'audio/wav';
+              rawBytes = Buffer.from(audioPart.data, 'base64');
             }
 
-            const data = await attempt.json();
-            const audioPart = (data.steps || [])
-              .filter((s) => s.type === 'model_output')
-              .flatMap((s) => s.content || [])
-              .filter((c) => c.type === 'audio' && c.data)
-              .pop();
-
-            if (!audioPart) continue;
-
-            const mimeType = audioPart.mime_type || 'audio/wav';
-            const rawBytes = Buffer.from(audioPart.data, 'base64');
             let finalBuffer = rawBytes;
             let finalContentType = mimeType;
 
@@ -1135,7 +1208,7 @@ async function handleApi(req, res, parsedUrl) {
       };
 
       // Choose primary & failover engine seamlessly
-      const isBuiltInPersona = JARVIS_1_1_VOICES.some((v) => v.voice_id === voiceId);
+      const isBuiltInPersona = JARVIS_1_1_VOICES.some((v) => v.voice_id === voiceId) || voiceId.startsWith('voice_') || voiceId.startsWith('voicekey_');
       const preferEngineB = targetProfile.engine === 'b' || isBurmeseOutput || isBuiltInPersona;
       let ttsResult = preferEngineB ? await tryEngineBTts() : await tryEngineATts();
       if (!ttsResult) {
@@ -1177,6 +1250,7 @@ async function handleApi(req, res, parsedUrl) {
       const safeFilename = path.basename(rawFilename).replace(/[^a-zA-Z0-9._-]/g, '_') || 'recording.webm';
       const modeKey = searchParams.get('mode') || 'standard';
       const languageCode = (searchParams.get('language_code') || '').trim();
+      const outputLanguage = (searchParams.get('output_language') || '').trim();
       const diarize = searchParams.get('diarize') === 'true';
       const tagAudioEvents = searchParams.get('tag_audio_events') !== 'false';
 
@@ -1185,15 +1259,20 @@ async function handleApi(req, res, parsedUrl) {
         const engineBKey = PROFILES['jarvis-1.1']?.apiKey;
         if (!engineBKey) return null;
 
-        const langName = LANGUAGE_NAMES[languageCode] || '';
+        const spokenLangName = LANGUAGE_NAMES[languageCode] || '';
+        const targetLangName = LANGUAGE_NAMES[outputLanguage] || '';
         const instructions = [
-          'Transcribe the following audio accurately into text.',
-          langName && langName !== 'Auto-detect'
-            ? `The audio is in ${langName}.`
+          'Listen carefully to the audio and transcribe ONLY the exact words spoken.',
+          'Do NOT invent, guess, or add any words or sentences that are not actually spoken in the audio.',
+          spokenLangName && spokenLangName !== 'Auto-detect'
+            ? `The speaker is speaking in ${spokenLangName}.`
             : 'Detect the spoken language automatically.',
-          diarize ? 'Identify different speakers (e.g., Speaker 1:, Speaker 2:).' : '',
-          tagAudioEvents ? 'Note non-speech audio events in parentheses if prominent (e.g., (laughter)).' : '',
-          'Return ONLY the clean transcription text without extra commentary.',
+          targetLangName && targetLangName !== 'Auto-detect'
+            ? `Write the final output text strictly in ${targetLangName} using its native script (for example, Myanmar Unicode script for Burmese, Devanagari for Hindi, English for English).`
+            : 'Write the transcription in the exact same language and native script that was spoken (e.g. Myanmar Unicode script if Burmese is spoken).',
+          diarize ? 'If multiple speakers are present, label them (Speaker 1:, Speaker 2:).' : '',
+          tagAudioEvents ? 'Only note clear non-speech sounds in parentheses if prominent.' : '',
+          'Return ONLY the final text with zero explanations or extra notes.',
         ]
           .filter(Boolean)
           .join(' ');
@@ -1213,18 +1292,20 @@ async function handleApi(req, res, parsedUrl) {
               ],
             },
           ],
+          generationConfig: { temperature: 0.0 },
         };
 
-        const candidates = getRotatedCandidates('engineB_text', MODEL_POOLS.engineB_text);
+        const candidates = getRotatedCandidates('engineB_stt', MODEL_POOLS.engineB_stt);
         for (const candidateModel of candidates) {
           try {
             const upstream = await callEngineB(candidateModel, engineBKey, payload, profile.name);
             const data = await upstream.json();
             const parts = data?.candidates?.[0]?.content?.parts || [];
             const transcript = parts.map((p) => p.text || '').join('').trim();
+            if (!transcript) continue;
             return {
               text: transcript,
-              language_code: languageCode || 'auto',
+              language_code: outputLanguage || languageCode || 'auto',
               words: [],
             };
           } catch (e) {
@@ -1272,7 +1353,8 @@ async function handleApi(req, res, parsedUrl) {
       };
 
       // Primary engine with seamless cross-engine failover
-      const preferEngineBStt = profile.engine === 'b' || languageCode === 'mya';
+      const needsTranslationOrBurmese = Boolean(outputLanguage) || languageCode === 'mya' || !languageCode;
+      const preferEngineBStt = profile.engine === 'b' || needsTranslationOrBurmese;
       let sttResult = preferEngineBStt ? await tryEngineBStt() : await tryEngineAStt();
       if (!sttResult) {
         sttResult = preferEngineBStt ? await tryEngineAStt() : await tryEngineBStt();
@@ -1289,6 +1371,81 @@ async function handleApi(req, res, parsedUrl) {
       return sendJson(res, err.status || 500, {
         error: sanitizeErrorMessage(err.message, profile.name),
       });
+    }
+  }
+
+  // POST /api/voice-clone — Clone user's own voice using Gemini Voice Replication
+  if (pathname === '/api/voice-clone' && req.method === 'POST') {
+    try {
+      const engineBKey = PROFILES['jarvis-1.1']?.apiKey;
+      if (!engineBKey) {
+        return sendJson(res, 503, { error: FRIENDLY_BUSY_MSG });
+      }
+
+      const raw = await readRawBody(req, MAX_BODY_BYTES);
+      const body = JSON.parse(raw.toString('utf8'));
+      const displayName = String(body.name || 'My Cloned Voice').trim().slice(0, 80);
+      const audioBase64 = String(body.audioBase64 || '').trim();
+      const mimeType = String(body.mimeType || 'audio/wav').trim();
+      const consentBase64 = String(body.consentBase64 || audioBase64).trim();
+      const consentMimeType = String(body.consentMimeType || mimeType).trim();
+
+      if (!audioBase64) {
+        return sendJson(res, 400, { error: 'Voice Clone ပြုလုပ်ရန် အသံဖိုင် (သို့) အသံသွင်းချက် ထည့်သွင်းပေးပါ။' });
+      }
+
+      const cloneModels = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+      let lastErr = FRIENDLY_BUSY_MSG;
+
+      for (const cloneModel of cloneModels) {
+        try {
+          const upstream = await fetchWithTimeout(
+            ENGINE_B_VOICES_URL,
+            {
+              method: 'POST',
+              headers: { 'x-goog-api-key': engineBKey, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                store: false,
+                voice: {
+                  model: cloneModel,
+                  type: 'replicated',
+                  display_name: displayName,
+                  replicated: {
+                    source_audio: { mime_type: mimeType, data: audioBase64 },
+                    consent_audio: { mime_type: consentMimeType, data: consentBase64 },
+                  },
+                },
+              }),
+            },
+            45000
+          );
+
+          if (!upstream.ok) {
+            markModelCooldown(cloneModel, upstream.status);
+            const errText = await upstream.text();
+            if (upstream.status === 400 && /short|duration|length|second|audio/i.test(errText)) {
+              lastErr = 'အသံသွင်းချက် တိုလွန်းနေပါသည်။ အနည်းဆုံး ၅ စက္ကန့်မှ ၁၅ စက္ကန့်ခန့် ကြည်လင်စွာ ပြော၍ ပြန်ကြိုးစားပေးပါ။';
+            }
+            continue;
+          }
+
+          const data = await upstream.json();
+          const voiceKey = data.key || data.id || data.name;
+          if (!voiceKey) continue;
+
+          return sendJson(res, 200, {
+            voice_id: voiceKey,
+            name: displayName,
+            expire_time: data.expire_time || null,
+          });
+        } catch {
+          markModelCooldown(cloneModel, 502);
+        }
+      }
+
+      return sendJson(res, 502, { error: lastErr });
+    } catch {
+      return sendJson(res, 500, { error: FRIENDLY_BUSY_MSG });
     }
   }
 

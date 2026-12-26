@@ -55,6 +55,120 @@
       </div>
     </section>
 
+    <!-- ==================== PANEL 3: VOICE CLONE ==================== -->
+    <section id="panelClone" class="panel" role="tabpanel" aria-labelledby="tabClone">
+      <div class="grid-2">
+        <!-- Left: Record or Upload Your Voice -->
+        <div class="col-main">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ကိုယ်ပိုင်အသံ Clone ပြုလုပ်ပါ <span class="en-hint">Voice Clone</span></h2>
+                <p class="muted">သင့်အသံကို ၅ စက္ကန့်မှ ၁၅ စက္ကန့်ခန့် ကြည်လင်စွာ သွင်းယူပြီး ကိုယ်ပိုင်အသံအဖြစ် ဖန်တီးပါ။</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="cloneVoiceName">Clone အသံအမည် (Voice Name)</label>
+              <input id="cloneVoiceName" type="text" class="input" maxlength="60" placeholder="ဥပမာ — ကျွန်တော့်အသံ (My Voice)" />
+            </div>
+
+            <div class="stt-input-grid">
+              <!-- Live Voice Clone Recorder -->
+              <div class="recorder-box">
+                <button id="cloneRecordBtn" class="mic-btn" type="button" aria-label="Voice Clone အသံသွင်းရန်">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" x2="12" y1="19" y2="22" />
+                  </svg>
+                </button>
+                <div class="recorder-info">
+                  <div id="cloneRecordStatus" class="recorder-title">မိုက်ခရိုဖုန်းဖြင့် အသံသွင်းမယ် (5–15s)</div>
+                  <div id="cloneRecordTimer" class="recorder-timer">00:00</div>
+                </div>
+                <canvas id="cloneMicVisualizer" class="visualizer visualizer-sm" height="44"></canvas>
+              </div>
+
+              <!-- Upload Voice Sample -->
+              <div id="cloneDropZone" class="dropzone" tabindex="0" role="button" aria-label="အသံဖိုင် တင်ရန်">
+                <input id="cloneFileInput" type="file" accept="audio/*" class="hidden" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="32" height="32">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" x2="12" y1="3" y2="15" />
+                </svg>
+                <p class="dropzone-title">အသံနမူနာဖိုင် တင်ပါ</p>
+                <p class="muted">WAV, MP3, M4A, WebM (5–20 စက္ကန့်)</p>
+              </div>
+            </div>
+
+            <div id="clonePreviewBox" class="stt-preview hidden">
+              <div class="stt-preview-header">
+                <span id="cloneFileName" class="file-pill">voice-sample.wav</span>
+                <button id="clearCloneAudioBtn" class="btn btn-ghost btn-sm" type="button">ဖယ်ရှားမယ်</button>
+              </div>
+              <audio id="cloneAudioPreview" class="audio-player" controls></audio>
+            </div>
+
+            <label class="toggle-row" style="margin-top: 10px;">
+              <input id="cloneConsentToggle" type="checkbox" checked />
+              <span>
+                <strong>အသံပိုင်ရှင် ခွင့်ပြုချက် (Voice Consent)</strong>
+                <small>ဤအသံသည် ကျွန်ုပ်၏ ကိုယ်ပိုင်အသံ (သို့) ခွင့်ပြုချက်ရရှိထားသော အသံဖြစ်ကြောင်း အတည်ပြုပါသည်။</small>
+              </span>
+            </label>
+
+            <div class="stt-actions">
+              <button id="createCloneBtn" class="btn btn-primary" type="button" disabled>
+                <span class="btn-spinner hidden" id="cloneSpinner"></span>
+                <span id="cloneBtnLabel">🎙 Voice Clone ဖန်တီးမယ်</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Test Cloned Voice -->
+          <div id="cloneTestCard" class="card hidden">
+            <div class="card-header">
+              <h2>Clone အသံ စမ်းသပ်ရန် <span id="activeCloneNameBadge" class="badge"></span></h2>
+              <button id="useCloneInTtsBtn" class="btn btn-accent btn-sm" type="button">Text-to-Speech တွင် သုံးမယ် →</button>
+            </div>
+            <textarea id="cloneTestText" class="textarea" rows="3" placeholder="သင့် Clone အသံဖြင့် ဖတ်ခိုင်းလိုသော စာသား ရိုက်ထည့်ပါ..."></textarea>
+            <div class="textarea-footer">
+              <select id="cloneTestLangSelect" class="select" style="max-width: 210px;">
+                <option value="">Auto-detect</option>
+                <option value="mya">မြန်မာ (Burmese)</option>
+                <option value="eng">English</option>
+                <option value="hin">ဟိန္ဒီ (Hindi)</option>
+                <option value="tha">ထိုင်း (Thai)</option>
+                <option value="jpn">ဂျပန် (Japanese)</option>
+                <option value="kor">ကိုရီးယား (Korean)</option>
+                <option value="zho">တရုတ် (Chinese)</option>
+              </select>
+              <button id="speakCloneBtn" class="btn btn-primary" type="button">
+                <span class="btn-spinner hidden" id="cloneSpeakSpinner"></span>
+                <span id="cloneSpeakLabel">▶ Clone အသံဖြင့် ဖတ်မယ်</span>
+              </button>
+            </div>
+            <audio id="cloneOutputAudio" class="audio-player hidden" controls style="margin-top: 12px;"></audio>
+          </div>
+        </div>
+
+        <!-- Right Sidebar: Saved Cloned Voices -->
+        <aside class="col-side">
+          <div class="card">
+            <div class="card-header">
+              <h2>သိမ်းထားသော Clone အသံများ</h2>
+              <span id="cloneCount" class="badge">0</span>
+            </div>
+            <div id="cloneList" class="history-list">
+              <p class="empty-state">Voice Clone ဖန်တီးပြီးပါက ဒီနေရာတွင် ပေါ်လာပြီး TTS တွင် တိုက်ရိုက် ရွေးချယ်အသုံးပြုနိုင်ပါမည်။</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
     <!-- Header -->
     <header class="topbar">
       <div class="brand">
@@ -109,8 +223,122 @@
       </div>
     </section>
 
-    <!-- Mode Switcher Tabs -->
-    <nav class="tabs" role="tablist" aria-label="လုပ်ဆောင်ချက် ရွေးချယ်ရန်">
+    <!-- ==================== PANEL 3: VOICE CLONE ==================== -->
+    <section id="panelClone" class="panel" role="tabpanel" aria-labelledby="tabClone">
+      <div class="grid-2">
+        <!-- Left: Record or Upload Your Voice -->
+        <div class="col-main">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ကိုယ်ပိုင်အသံ Clone ပြုလုပ်ပါ <span class="en-hint">Voice Clone</span></h2>
+                <p class="muted">သင့်အသံကို ၅ စက္ကန့်မှ ၁၅ စက္ကန့်ခန့် ကြည်လင်စွာ သွင်းယူပြီး ကိုယ်ပိုင်အသံအဖြစ် ဖန်တီးပါ။</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="cloneVoiceName">Clone အသံအမည် (Voice Name)</label>
+              <input id="cloneVoiceName" type="text" class="input" maxlength="60" placeholder="ဥပမာ — ကျွန်တော့်အသံ (My Voice)" />
+            </div>
+
+            <div class="stt-input-grid">
+              <!-- Live Voice Clone Recorder -->
+              <div class="recorder-box">
+                <button id="cloneRecordBtn" class="mic-btn" type="button" aria-label="Voice Clone အသံသွင်းရန်">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" x2="12" y1="19" y2="22" />
+                  </svg>
+                </button>
+                <div class="recorder-info">
+                  <div id="cloneRecordStatus" class="recorder-title">မိုက်ခရိုဖုန်းဖြင့် အသံသွင်းမယ် (5–15s)</div>
+                  <div id="cloneRecordTimer" class="recorder-timer">00:00</div>
+                </div>
+                <canvas id="cloneMicVisualizer" class="visualizer visualizer-sm" height="44"></canvas>
+              </div>
+
+              <!-- Upload Voice Sample -->
+              <div id="cloneDropZone" class="dropzone" tabindex="0" role="button" aria-label="အသံဖိုင် တင်ရန်">
+                <input id="cloneFileInput" type="file" accept="audio/*" class="hidden" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="32" height="32">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" x2="12" y1="3" y2="15" />
+                </svg>
+                <p class="dropzone-title">အသံနမူနာဖိုင် တင်ပါ</p>
+                <p class="muted">WAV, MP3, M4A, WebM (5–20 စက္ကန့်)</p>
+              </div>
+            </div>
+
+            <div id="clonePreviewBox" class="stt-preview hidden">
+              <div class="stt-preview-header">
+                <span id="cloneFileName" class="file-pill">voice-sample.wav</span>
+                <button id="clearCloneAudioBtn" class="btn btn-ghost btn-sm" type="button">ဖယ်ရှားမယ်</button>
+              </div>
+              <audio id="cloneAudioPreview" class="audio-player" controls></audio>
+            </div>
+
+            <label class="toggle-row" style="margin-top: 10px;">
+              <input id="cloneConsentToggle" type="checkbox" checked />
+              <span>
+                <strong>အသံပိုင်ရှင် ခွင့်ပြုချက် (Voice Consent)</strong>
+                <small>ဤအသံသည် ကျွန်ုပ်၏ ကိုယ်ပိုင်အသံ (သို့) ခွင့်ပြုချက်ရရှိထားသော အသံဖြစ်ကြောင်း အတည်ပြုပါသည်။</small>
+              </span>
+            </label>
+
+            <div class="stt-actions">
+              <button id="createCloneBtn" class="btn btn-primary" type="button" disabled>
+                <span class="btn-spinner hidden" id="cloneSpinner"></span>
+                <span id="cloneBtnLabel">🎙 Voice Clone ဖန်တီးမယ်</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Test Cloned Voice -->
+          <div id="cloneTestCard" class="card hidden">
+            <div class="card-header">
+              <h2>Clone အသံ စမ်းသပ်ရန် <span id="activeCloneNameBadge" class="badge"></span></h2>
+              <button id="useCloneInTtsBtn" class="btn btn-accent btn-sm" type="button">Text-to-Speech တွင် သုံးမယ် →</button>
+            </div>
+            <textarea id="cloneTestText" class="textarea" rows="3" placeholder="သင့် Clone အသံဖြင့် ဖတ်ခိုင်းလိုသော စာသား ရိုက်ထည့်ပါ..."></textarea>
+            <div class="textarea-footer">
+              <select id="cloneTestLangSelect" class="select" style="max-width: 210px;">
+                <option value="">Auto-detect</option>
+                <option value="mya">မြန်မာ (Burmese)</option>
+                <option value="eng">English</option>
+                <option value="hin">ဟိန္ဒီ (Hindi)</option>
+                <option value="tha">ထိုင်း (Thai)</option>
+                <option value="jpn">ဂျပန် (Japanese)</option>
+                <option value="kor">ကိုရီးယား (Korean)</option>
+                <option value="zho">တရုတ် (Chinese)</option>
+              </select>
+              <button id="speakCloneBtn" class="btn btn-primary" type="button">
+                <span class="btn-spinner hidden" id="cloneSpeakSpinner"></span>
+                <span id="cloneSpeakLabel">▶ Clone အသံဖြင့် ဖတ်မယ်</span>
+              </button>
+            </div>
+            <audio id="cloneOutputAudio" class="audio-player hidden" controls style="margin-top: 12px;"></audio>
+          </div>
+        </div>
+
+        <!-- Right Sidebar: Saved Cloned Voices -->
+        <aside class="col-side">
+          <div class="card">
+            <div class="card-header">
+              <h2>သိမ်းထားသော Clone အသံများ</h2>
+              <span id="cloneCount" class="badge">0</span>
+            </div>
+            <div id="cloneList" class="history-list">
+              <p class="empty-state">Voice Clone ဖန်တီးပြီးပါက ဒီနေရာတွင် ပေါ်လာပြီး TTS တွင် တိုက်ရိုက် ရွေးချယ်အသုံးပြုနိုင်ပါမည်။</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Mode Switcher Tabs (Clean Slide/Nav Bar) -->
+    <nav class="tabs tabs-3" role="tablist" aria-label="လုပ်ဆောင်ချက် ရွေးချယ်ရန်">
       <button id="tabTts" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panelTts" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
@@ -126,6 +354,15 @@
           <line x1="12" x2="12" y1="19" y2="22" />
         </svg>
         <span>Speech-to-Text <small>(အသံမှ စာ)</small></span>
+      </button>
+      <button id="tabClone" class="tab-btn" role="tab" aria-selected="false" aria-controls="panelClone" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M19 8v6" />
+          <path d="M22 11h-6" />
+        </svg>
+        <span>Voice Clone <small>(အသံပွား)</small></span>
       </button>
     </nav>
 
@@ -488,6 +725,120 @@
       </div>
     </section>
 
+    <!-- ==================== PANEL 3: VOICE CLONE ==================== -->
+    <section id="panelClone" class="panel" role="tabpanel" aria-labelledby="tabClone">
+      <div class="grid-2">
+        <!-- Left: Record or Upload Your Voice -->
+        <div class="col-main">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ကိုယ်ပိုင်အသံ Clone ပြုလုပ်ပါ <span class="en-hint">Voice Clone</span></h2>
+                <p class="muted">သင့်အသံကို ၅ စက္ကန့်မှ ၁၅ စက္ကန့်ခန့် ကြည်လင်စွာ သွင်းယူပြီး ကိုယ်ပိုင်အသံအဖြစ် ဖန်တီးပါ။</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="cloneVoiceName">Clone အသံအမည် (Voice Name)</label>
+              <input id="cloneVoiceName" type="text" class="input" maxlength="60" placeholder="ဥပမာ — ကျွန်တော့်အသံ (My Voice)" />
+            </div>
+
+            <div class="stt-input-grid">
+              <!-- Live Voice Clone Recorder -->
+              <div class="recorder-box">
+                <button id="cloneRecordBtn" class="mic-btn" type="button" aria-label="Voice Clone အသံသွင်းရန်">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" x2="12" y1="19" y2="22" />
+                  </svg>
+                </button>
+                <div class="recorder-info">
+                  <div id="cloneRecordStatus" class="recorder-title">မိုက်ခရိုဖုန်းဖြင့် အသံသွင်းမယ် (5–15s)</div>
+                  <div id="cloneRecordTimer" class="recorder-timer">00:00</div>
+                </div>
+                <canvas id="cloneMicVisualizer" class="visualizer visualizer-sm" height="44"></canvas>
+              </div>
+
+              <!-- Upload Voice Sample -->
+              <div id="cloneDropZone" class="dropzone" tabindex="0" role="button" aria-label="အသံဖိုင် တင်ရန်">
+                <input id="cloneFileInput" type="file" accept="audio/*" class="hidden" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="32" height="32">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" x2="12" y1="3" y2="15" />
+                </svg>
+                <p class="dropzone-title">အသံနမူနာဖိုင် တင်ပါ</p>
+                <p class="muted">WAV, MP3, M4A, WebM (5–20 စက္ကန့်)</p>
+              </div>
+            </div>
+
+            <div id="clonePreviewBox" class="stt-preview hidden">
+              <div class="stt-preview-header">
+                <span id="cloneFileName" class="file-pill">voice-sample.wav</span>
+                <button id="clearCloneAudioBtn" class="btn btn-ghost btn-sm" type="button">ဖယ်ရှားမယ်</button>
+              </div>
+              <audio id="cloneAudioPreview" class="audio-player" controls></audio>
+            </div>
+
+            <label class="toggle-row" style="margin-top: 10px;">
+              <input id="cloneConsentToggle" type="checkbox" checked />
+              <span>
+                <strong>အသံပိုင်ရှင် ခွင့်ပြုချက် (Voice Consent)</strong>
+                <small>ဤအသံသည် ကျွန်ုပ်၏ ကိုယ်ပိုင်အသံ (သို့) ခွင့်ပြုချက်ရရှိထားသော အသံဖြစ်ကြောင်း အတည်ပြုပါသည်။</small>
+              </span>
+            </label>
+
+            <div class="stt-actions">
+              <button id="createCloneBtn" class="btn btn-primary" type="button" disabled>
+                <span class="btn-spinner hidden" id="cloneSpinner"></span>
+                <span id="cloneBtnLabel">🎙 Voice Clone ဖန်တီးမယ်</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Test Cloned Voice -->
+          <div id="cloneTestCard" class="card hidden">
+            <div class="card-header">
+              <h2>Clone အသံ စမ်းသပ်ရန် <span id="activeCloneNameBadge" class="badge"></span></h2>
+              <button id="useCloneInTtsBtn" class="btn btn-accent btn-sm" type="button">Text-to-Speech တွင် သုံးမယ် →</button>
+            </div>
+            <textarea id="cloneTestText" class="textarea" rows="3" placeholder="သင့် Clone အသံဖြင့် ဖတ်ခိုင်းလိုသော စာသား ရိုက်ထည့်ပါ..."></textarea>
+            <div class="textarea-footer">
+              <select id="cloneTestLangSelect" class="select" style="max-width: 210px;">
+                <option value="">Auto-detect</option>
+                <option value="mya">မြန်မာ (Burmese)</option>
+                <option value="eng">English</option>
+                <option value="hin">ဟိန္ဒီ (Hindi)</option>
+                <option value="tha">ထိုင်း (Thai)</option>
+                <option value="jpn">ဂျပန် (Japanese)</option>
+                <option value="kor">ကိုရီးယား (Korean)</option>
+                <option value="zho">တရုတ် (Chinese)</option>
+              </select>
+              <button id="speakCloneBtn" class="btn btn-primary" type="button">
+                <span class="btn-spinner hidden" id="cloneSpeakSpinner"></span>
+                <span id="cloneSpeakLabel">▶ Clone အသံဖြင့် ဖတ်မယ်</span>
+              </button>
+            </div>
+            <audio id="cloneOutputAudio" class="audio-player hidden" controls style="margin-top: 12px;"></audio>
+          </div>
+        </div>
+
+        <!-- Right Sidebar: Saved Cloned Voices -->
+        <aside class="col-side">
+          <div class="card">
+            <div class="card-header">
+              <h2>သိမ်းထားသော Clone အသံများ</h2>
+              <span id="cloneCount" class="badge">0</span>
+            </div>
+            <div id="cloneList" class="history-list">
+              <p class="empty-state">Voice Clone ဖန်တီးပြီးပါက ဒီနေရာတွင် ပေါ်လာပြီး TTS တွင် တိုက်ရိုက် ရွေးချယ်အသုံးပြုနိုင်ပါမည်။</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
     <!-- ==================== PANEL 2: SPEECH TO TEXT ==================== -->
     <section id="panelStt" class="panel" role="tabpanel" aria-labelledby="tabStt">
       <div class="grid-2">
@@ -603,16 +954,38 @@
             </div>
 
             <div class="field">
-              <label for="sttLanguageSelect">ဘာသာစကား (Language)</label>
+              <label for="sttLanguageSelect">ပြောသည့် ဘာသာစကား (Spoken Language)</label>
               <select id="sttLanguageSelect" class="select">
                 <option value="">အလိုအလျောက် သိရှိမည် (Auto-detect)</option>
                 <option value="mya">မြန်မာ (Burmese)</option>
                 <option value="eng">English</option>
+                <option value="hin">ဟိန္ဒီ / အိန္ဒိယ (Hindi)</option>
                 <option value="tha">ထိုင်း (Thai)</option>
                 <option value="jpn">ဂျပန် (Japanese)</option>
                 <option value="kor">ကိုရီးယား (Korean)</option>
                 <option value="zho">တရုတ် (Chinese)</option>
-                <option value="hin">ဟိန္ဒီ (Hindi)</option>
+                <option value="vie">ဗီယက်နမ် (Vietnamese)</option>
+                <option value="ind">အင်ဒိုနီးရှား (Indonesian)</option>
+                <option value="msa">မလေး (Malay)</option>
+                <option value="fra">ပြင်သစ် (French)</option>
+                <option value="deu">ဂျာမန် (German)</option>
+                <option value="spa">စပိန် (Spanish)</option>
+                <option value="ara">အာရပ် (Arabic)</option>
+                <option value="rus">ရုရှား (Russian)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="sttOutputLanguageSelect">ထွက်လာမည့် စာသား ဘာသာစကား (Output Text)</label>
+              <select id="sttOutputLanguageSelect" class="select">
+                <option value="">ပြောသည့်အတိုင်း မူရင်းဘာသာ (Same as Spoken)</option>
+                <option value="mya">မြန်မာစာ (Burmese Unicode)</option>
+                <option value="eng">English</option>
+                <option value="hin">ဟိန္ဒီ / အိန္ဒိယ (Hindi)</option>
+                <option value="tha">ထိုင်း (Thai)</option>
+                <option value="jpn">ဂျပန် (Japanese)</option>
+                <option value="kor">ကိုရီးယား (Korean)</option>
+                <option value="zho">တရုတ် (Chinese)</option>
                 <option value="vie">ဗီယက်နမ် (Vietnamese)</option>
                 <option value="ind">အင်ဒိုနီးရှား (Indonesian)</option>
                 <option value="msa">မလေး (Malay)</option>
@@ -641,6 +1014,120 @@
                 <small>ရယ်သံ၊ လက်ခုပ်သံ စသည်တို့ကို မှတ်သားပေးမည်</small>
               </span>
             </label>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== PANEL 3: VOICE CLONE ==================== -->
+    <section id="panelClone" class="panel" role="tabpanel" aria-labelledby="tabClone">
+      <div class="grid-2">
+        <!-- Left: Record or Upload Your Voice -->
+        <div class="col-main">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ကိုယ်ပိုင်အသံ Clone ပြုလုပ်ပါ <span class="en-hint">Voice Clone</span></h2>
+                <p class="muted">သင့်အသံကို ၅ စက္ကန့်မှ ၁၅ စက္ကန့်ခန့် ကြည်လင်စွာ သွင်းယူပြီး ကိုယ်ပိုင်အသံအဖြစ် ဖန်တီးပါ။</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="cloneVoiceName">Clone အသံအမည် (Voice Name)</label>
+              <input id="cloneVoiceName" type="text" class="input" maxlength="60" placeholder="ဥပမာ — ကျွန်တော့်အသံ (My Voice)" />
+            </div>
+
+            <div class="stt-input-grid">
+              <!-- Live Voice Clone Recorder -->
+              <div class="recorder-box">
+                <button id="cloneRecordBtn" class="mic-btn" type="button" aria-label="Voice Clone အသံသွင်းရန်">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" x2="12" y1="19" y2="22" />
+                  </svg>
+                </button>
+                <div class="recorder-info">
+                  <div id="cloneRecordStatus" class="recorder-title">မိုက်ခရိုဖုန်းဖြင့် အသံသွင်းမယ် (5–15s)</div>
+                  <div id="cloneRecordTimer" class="recorder-timer">00:00</div>
+                </div>
+                <canvas id="cloneMicVisualizer" class="visualizer visualizer-sm" height="44"></canvas>
+              </div>
+
+              <!-- Upload Voice Sample -->
+              <div id="cloneDropZone" class="dropzone" tabindex="0" role="button" aria-label="အသံဖိုင် တင်ရန်">
+                <input id="cloneFileInput" type="file" accept="audio/*" class="hidden" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="32" height="32">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" x2="12" y1="3" y2="15" />
+                </svg>
+                <p class="dropzone-title">အသံနမူနာဖိုင် တင်ပါ</p>
+                <p class="muted">WAV, MP3, M4A, WebM (5–20 စက္ကန့်)</p>
+              </div>
+            </div>
+
+            <div id="clonePreviewBox" class="stt-preview hidden">
+              <div class="stt-preview-header">
+                <span id="cloneFileName" class="file-pill">voice-sample.wav</span>
+                <button id="clearCloneAudioBtn" class="btn btn-ghost btn-sm" type="button">ဖယ်ရှားမယ်</button>
+              </div>
+              <audio id="cloneAudioPreview" class="audio-player" controls></audio>
+            </div>
+
+            <label class="toggle-row" style="margin-top: 10px;">
+              <input id="cloneConsentToggle" type="checkbox" checked />
+              <span>
+                <strong>အသံပိုင်ရှင် ခွင့်ပြုချက် (Voice Consent)</strong>
+                <small>ဤအသံသည် ကျွန်ုပ်၏ ကိုယ်ပိုင်အသံ (သို့) ခွင့်ပြုချက်ရရှိထားသော အသံဖြစ်ကြောင်း အတည်ပြုပါသည်။</small>
+              </span>
+            </label>
+
+            <div class="stt-actions">
+              <button id="createCloneBtn" class="btn btn-primary" type="button" disabled>
+                <span class="btn-spinner hidden" id="cloneSpinner"></span>
+                <span id="cloneBtnLabel">🎙 Voice Clone ဖန်တီးမယ်</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Test Cloned Voice -->
+          <div id="cloneTestCard" class="card hidden">
+            <div class="card-header">
+              <h2>Clone အသံ စမ်းသပ်ရန် <span id="activeCloneNameBadge" class="badge"></span></h2>
+              <button id="useCloneInTtsBtn" class="btn btn-accent btn-sm" type="button">Text-to-Speech တွင် သုံးမယ် →</button>
+            </div>
+            <textarea id="cloneTestText" class="textarea" rows="3" placeholder="သင့် Clone အသံဖြင့် ဖတ်ခိုင်းလိုသော စာသား ရိုက်ထည့်ပါ..."></textarea>
+            <div class="textarea-footer">
+              <select id="cloneTestLangSelect" class="select" style="max-width: 210px;">
+                <option value="">Auto-detect</option>
+                <option value="mya">မြန်မာ (Burmese)</option>
+                <option value="eng">English</option>
+                <option value="hin">ဟိန္ဒီ (Hindi)</option>
+                <option value="tha">ထိုင်း (Thai)</option>
+                <option value="jpn">ဂျပန် (Japanese)</option>
+                <option value="kor">ကိုရီးယား (Korean)</option>
+                <option value="zho">တရုတ် (Chinese)</option>
+              </select>
+              <button id="speakCloneBtn" class="btn btn-primary" type="button">
+                <span class="btn-spinner hidden" id="cloneSpeakSpinner"></span>
+                <span id="cloneSpeakLabel">▶ Clone အသံဖြင့် ဖတ်မယ်</span>
+              </button>
+            </div>
+            <audio id="cloneOutputAudio" class="audio-player hidden" controls style="margin-top: 12px;"></audio>
+          </div>
+        </div>
+
+        <!-- Right Sidebar: Saved Cloned Voices -->
+        <aside class="col-side">
+          <div class="card">
+            <div class="card-header">
+              <h2>သိမ်းထားသော Clone အသံများ</h2>
+              <span id="cloneCount" class="badge">0</span>
+            </div>
+            <div id="cloneList" class="history-list">
+              <p class="empty-state">Voice Clone ဖန်တီးပြီးပါက ဒီနေရာတွင် ပေါ်လာပြီး TTS တွင် တိုက်ရိုက် ရွေးချယ်အသုံးပြုနိုင်ပါမည်။</p>
+            </div>
           </div>
         </aside>
       </div>

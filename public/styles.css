@@ -1993,17 +1993,22 @@ input[type='range'] {
 
   .tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
     margin-bottom: 14px;
+    gap: 5px;
+    padding: 5px;
   }
   .tab-btn {
     justify-content: center;
-    padding: 10px 8px;
-    font-size: 0.82rem;
+    padding: 9px 4px;
+    font-size: 0.74rem;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     text-align: center;
+  }
+  .tab-btn small {
+    font-size: 0.66rem;
   }
 
   /* 16px prevents iOS Safari zoom on input focus */
